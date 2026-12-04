@@ -1,0 +1,60 @@
+source_priority:
+  - official_city_and_district_agendas
+  - public_libraries
+  - municipal_cultural_centres
+  - public_and_low_cost_museums
+  - official_venue_agendas
+  - verified_nonprofit_and_community_sources
+  - commercial_sources_as_fallback
+
+initial_madrid_sources:
+  city_and_district:
+    - Ayuntamiento de Madrid
+    - Distrito de Hortaleza
+  cultural_centres:
+    - Centro Cultural Alfonso Ussía (Valdebebas)
+    - Centro Cultural Hortaleza
+    - Centro Cultural Carril del Conde
+    - Centro Cultural Federico Chueca
+    - Centro Cultural Sanchinarro
+  libraries:
+    - Biblioteca María Lejárraga
+    - Biblioteca Pública Municipal Huerta de la Salud
+  museums:
+    - Official museum family and children agendas in Madrid
+
+ranking:
+  order:
+    - age_match_confidence
+    - official_source_confidence
+    - distance_from_home_area
+    - free_then_low_price
+    - registration_urgency
+    - information_completeness
+
+required_event_fields:
+  - title
+  - start_date
+  - venue
+  - area
+  - age_rule_or_confidence
+  - price_or_free_status
+  - official_or_verifiable_url
+
+preferred_event_fields:
+  - end_date
+  - start_time
+  - address
+  - ticket_method
+  - registration_deadline
+  - eligibility_rules
+  - short_description
+
+guardrails:
+  - Do not claim that an event is suitable for the configured age without reliable evidence.
+  - Label missing details as unconfirmed instead of guessing.
+  - Prefer official and primary sources.
+  - Exclude expired and cancelled events.
+  - Deduplicate the same event across sources.
+  - Do not repeat events already delivered unless material information changed.
+  - Keep commercial events below the configured maximum price and rank them after public options.

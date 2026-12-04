@@ -1,0 +1,36 @@
+profiles:
+  chloe_madrid:
+    display_name: Chloe
+    locale: ru
+    city: Madrid
+    home_area: Valdebebas
+    nearby_areas:
+      - Hortaleza
+      - Sanchinarro
+    child_ages:
+      - 4
+    search_radius_km: 8
+    lookahead_days: 30
+    budget:
+      prefer_free: true
+      max_price_eur: 20
+    interests:
+      - theatre
+      - cinema
+      - museums
+      - libraries
+      - workshops
+      - exhibitions
+      - music
+      - festivals
+      - family_events
+    delivery:
+      weekly_digest_day: friday
+      urgent_registration_alerts: true
+    filters:
+      require_reliable_age_match: true
+      require_future_date: true
+      require_location: true
+      require_official_or_verifiable_link: true
+      exclude_seen_events: true
+      include_commercial_fallback: true

@@ -217,7 +217,15 @@ export function detect({ root, tool }) {
   const hooks = hookStatus(root, tool);
   if (tool !== "codex" || hooks.state !== "activa") return { tool, ...hooks };
   const limit = codexCompactLimit(readText(join(root, ".codex", "config.toml")));
-  if (limit === null) return { tool, state: "desincronizada", reason: "falta model_auto_compact_token_limit en .codex/config.toml: ejecuta apply" };
+  if (limit === null) {
+    return {
+      tool,
+      state: "activa",
+      reason: null,
+      compactLimit: null,
+      contextLimit: "desactivado por configuración del proyecto",
+    };
+  }
   return { tool, state: "activa", reason: null, compactLimit: limit };
 }
 

@@ -1,0 +1,62 @@
+{
+  "SessionStart": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "node .codex/hooks/cycle-guard-codex/scripts/guard.mjs",
+          "timeout": 10
+        }
+      ],
+      "_apm_source": "venturars/delivery-workflow/cycle-guard-codex"
+    }
+  ],
+  "PreToolUse": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "node .codex/hooks/cycle-guard-codex/scripts/guard.mjs",
+          "timeout": 10
+        }
+      ],
+      "_apm_source": "venturars/delivery-workflow/cycle-guard-codex"
+    }
+  ],
+  "SubagentStart": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "node .codex/hooks/cycle-guard-codex/scripts/guard.mjs",
+          "timeout": 10
+        }
+      ],
+      "_apm_source": "venturars/delivery-workflow/cycle-guard-codex"
+    }
+  ],
+  "SubagentStop": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "node .codex/hooks/cycle-guard-codex/scripts/guard.mjs",
+          "timeout": 10
+        }
+      ],
+      "_apm_source": "venturars/delivery-workflow/cycle-guard-codex"
+    }
+  ],
+  "UserPromptSubmit": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "node .codex/hooks/cycle-guard-codex/scripts/guard.mjs",
+          "timeout": 10
+        }
+      ],
+      "_apm_source": "venturars/delivery-workflow/cycle-guard-codex"
+    }
+  ]
+}

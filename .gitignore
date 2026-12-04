@@ -9,3 +9,10 @@ __pycache__/
 data/
 dist/
 build/
+
+
+# APM dependencies
+apm_modules/
+
+# setup-sandbox: configuración personal del sandbox, no se versiona
+.codex/config.toml

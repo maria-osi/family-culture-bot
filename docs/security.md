@@ -1,0 +1,58 @@
+<!-- setup-compliance sha256=eb3b4516dd90d5f5a59d8e25840baed979a22213f2edcfd5041deb8d19812c27 -->
+# Threat model
+
+Fecha: 2026-12-04.
+
+El modelo de amenazas describe los componentes y las mitigaciones previstos para el bot.
+
+## Activos
+
+| Activo | Ubicación actual o prevista | Por qué importa |
+| --- | --- | --- |
+| Preferencias familiares | Archivo privado `config/profiles.yml` del despliegue piloto | Contiene los filtros necesarios para buscar actividades. |
+| Historial de recomendaciones | SQLite en el alojamiento previsto | Ayuda a detectar envíos confirmados y a evitar repeticiones. |
+| Token de Telegram y claves de Groq | Variables de entorno fuera de Git | Permiten operar servicios externos y consumir sus cuotas. |
+| Catálogo normalizado de actividades | Memoria, almacenamiento y cachés del bot | Alimenta filtros, ranking y respuestas. |
+| Reglas de búsqueda y ranking | `config/search_policy.yml` | Evitan recomendaciones caducadas, duplicadas o no verificables. |
+| Código, dependencias y despliegue | Repositorio y alojamiento por elegir | Controlan el tratamiento y la disponibilidad del sistema. |
+
+Fuente: README.md; docs/ROADMAP.md; docs/CONSTITUTION.md, sección «Principios»; config/search_policy.yml
+
+## Actores
+
+| Actor | Acceso previsto | Motivación |
+| --- | --- | --- |
+| Persona adulta usuaria | Conversación con el bot y su propio perfil | Recibir y gestionar recomendaciones familiares. |
+| Persona responsable del proyecto | Repositorio, configuración, despliegue y base de datos | Operar y mantener el servicio. |
+| Telegram, Groq y proveedor de alojamiento | Datos mínimos necesarios para prestar cada servicio | Ejecutar sus servicios contratados. |
+| Atacante externo o usuario abusivo | Entradas del bot, enlaces y endpoints expuestos | Robar datos o credenciales, manipular respuestas o agotar recursos. |
+| Fuente externa comprometida | Contenido que el bot recopila | Introducir datos falsos o instrucciones maliciosas. |
+
+Fuente: README.md; docs/CONSTITUTION.md, sección «Datos personales»; entrevista (2026-12-04)
+
+## Amenazas y mitigaciones
+
+| Id | Amenaza | Activo | Mitigación |
+| --- | --- | --- | --- |
+| T-01 | Inyección de instrucciones desde mensajes o páginas recopiladas | Prompts, reglas y respuestas | Tratar todo contenido externo como datos, separar instrucciones del sistema, usar esquemas de salida y validar cada campo antes de mostrarlo. |
+| T-02 | Fuga de datos por las respuestas | Perfiles e historial | Aislar cada chat y limitar las solicitudes a Groq a la consulta minimizada o a los hechos públicos autorizados, según la operación. |
+| T-03 | Envenenamiento de datos | Catálogo de actividades | Priorizar fuentes oficiales, conservar procedencia, validar fechas y enlaces, deduplicar y poner en cuarentena fuentes anómalas. |
+| T-04 | Filtración de tokens o claves | Credenciales externas | Variables de entorno, exclusión de Git, rotación, permisos mínimos y escaneo de secretos. |
+| T-05 | Acceso no autorizado a perfiles | YAML privado, SQLite y copias de seguridad | Autorización por chat, cifrado en tránsito y en reposo, acceso operativo mínimo y pruebas de aislamiento. |
+| T-06 | Registros o errores con datos personales | Registros del servicio | Redacción estructurada, lista de campos prohibidos y pruebas que impidan registrar entradas, identificadores o secretos. |
+| T-07 | Enlaces maliciosos o suplantación de fuentes | Personas usuarias | Lista de dominios fiables, validación de URL y etiqueta visible de la fuente antes de entregar el enlace. |
+| T-08 | Abuso, denegación de servicio o gasto de cuotas | Telegram, Groq y alojamiento | Límites por chat, colas, tiempos de espera, caché, presupuestos y degradación sin generación de IA. |
+| T-09 | Dependencia comprometida o despliegue alterado | Código y servicio | Versiones fijadas, revisión de dependencias, CI, despliegues reproducibles y acceso restringido. |
+| T-10 | Pérdida o corrupción de perfiles e historial | YAML privado y SQLite | Copias de seguridad cifradas, pruebas periódicas de restauración y migraciones reversibles. |
+
+Fuente: README.md; config/search_policy.yml; docs/ROADMAP.md; docs/CONSTITUTION.md; entrevista (2026-12-04)
+
+## Riesgo residual
+
+Persisten los riesgos de datos externos incorrectos, cambios posteriores en las actividades, respuestas inesperadas del modelo, indisponibilidad de terceros y ataques desconocidos. La persona responsable del proyecto debe revisarlos antes del despliegue y después de incidentes o cambios de arquitectura.
+
+> **Hueco:** concretar el proveedor de alojamiento, el cifrado, las copias de seguridad, el procedimiento de incidentes y los límites operativos antes del primer despliegue.
+
+Fuente: entrevista (2026-12-04)
+
+Documento orientativo: no certifica cumplimiento ni es asesoramiento jurídico.

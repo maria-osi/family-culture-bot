@@ -1,47 +1,20 @@
 # Family Culture Bot
 
-Configurable Telegram bot that helps families find suitable cultural activities for children by city, neighbourhood, age, date and budget.
+Bot de Telegram para encontrar actividades culturales infantiles por zona, edad, fecha y presupuesto. El piloto enviará un resumen cada viernes a un chat privado autorizado. El último hito añadirá preguntas en español en ese mismo chat.
 
-The first profile reproduces the existing weekly search for Chloe in Madrid:
+## Funcionamiento previsto
 
-- home area: Valdebebas;
-- nearby areas: Hortaleza and Sanchinarro;
-- child age: 4;
-- priority: free or inexpensive activities from libraries, Ayuntamiento de Madrid, municipal cultural centres and museums;
-- only events with reliable date, location and age suitability;
-- useful details: price, tickets, registration method, deadlines, eligibility rules and an official link;
-- no repeated recommendations.
+1. Los adaptadores consultarán agendas verificables, como las del Ayuntamiento de Madrid, bibliotecas, centros culturales y museos.
+2. Python filtrará y ordenará las actividades con las preferencias del perfil. Las fichas mostrarán fecha, lugar, edad, precio y enlace a la fuente, junto con los detalles de inscripción disponibles.
+3. Telegram entregará el resumen semanal. SQLite conservará el historial de envíos para evitar repeticiones.
+4. El chatbot usará Groq para interpretar preguntas en lenguaje natural. La aplicación aplicará los filtros y preparará la respuesta a partir de las actividades obtenidas.
 
-## Planned user flow
+## Configuración
 
-1. A family starts the Telegram bot.
-2. The bot asks for city, home neighbourhood, nearby areas, child ages, preferred dates and maximum price.
-3. The bot searches trusted local sources and normalises the results.
-4. It filters out expired, duplicate or age-incompatible events.
-5. It ranks the remaining events by source trust, distance, price and completeness.
-6. Groq generates a short, friendly explanation without inventing missing facts.
+El [perfil de ejemplo](config/profiles.example.yml) usa datos ficticios. El piloto leerá las preferencias privadas de `config/profiles.yml`, que queda fuera de Git. La [política de búsqueda](config/search_policy.yml) recoge las fuentes iniciales, los campos requeridos y el orden de los criterios.
 
-## Technology direction
+Los secretos del bot se configurarán mediante variables de entorno. Para desarrollo local, el archivo `.env` está excluido de Git.
 
-- Python
-- Telegram Bot API
-- Groq API for language generation
-- configurable YAML profiles and source catalogue
-- SQLite initially for user preferences, seen events and deduplication
+## Estado
 
-Telegram itself does not charge for creating or using a bot. Groq has a free developer tier, subject to its current limits. Hosting may still require a free-tier service or a paid service later.
-
-## Configuration
-
-Copy the example files when implementation starts:
-
-```bash
-cp .env.example .env
-cp config/profiles.example.yml config/profiles.yml
-```
-
-Never commit `.env` or real bot/API tokens.
-
-## Status
-
-Project foundation created. The next step is to define the MVP and implement Telegram onboarding, source adapters, filtering/ranking and Groq response generation.
+La implementación está pendiente. La [hoja de ruta](docs/ROADMAP.md) detalla el orden de entrega y la [arquitectura](docs/ARCHITECTURE.md) describe cómo se conectarán los componentes.

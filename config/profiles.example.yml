@@ -1,14 +1,14 @@
 profiles:
-  chloe_madrid:
-    display_name: Chloe
-    locale: ru
+  example_family_madrid:
+    display_name: Familia de ejemplo
+    locale: es
     city: Madrid
-    home_area: Valdebebas
+    home_area: Centro
     nearby_areas:
-      - Hortaleza
-      - Sanchinarro
+      - Retiro
+      - Arganzuela
     child_ages:
-      - 4
+      - 6
     search_radius_km: 8
     lookahead_days: 30
     budget:

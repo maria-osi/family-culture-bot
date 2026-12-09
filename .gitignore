@@ -5,7 +5,9 @@ config/profiles.yml
 __pycache__/
 .pytest_cache/
 .ruff_cache/
+.import_linter_cache/
 *.py[cod]
+*.egg-info/
 *.db
 data/
 dist/

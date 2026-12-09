@@ -1,12 +1,12 @@
 # Hoja de ruta de Family Culture Bot
 
-El primer despliegue entregará recomendaciones de actividades infantiles cada viernes por Telegram, en español, a una sola persona adulta en su chat privado en Madrid. El último hito añadirá preguntas en lenguaje natural desde el mismo chat. La aplicación está por construir. La tarea programada de Codex que ya hace la búsqueda semanal servirá de referencia para validar el envío de Telegram.
+El primer despliegue entregará recomendaciones de actividades infantiles cada viernes por Telegram, en español, a una sola persona adulta en su chat privado en Madrid. El último hito añadirá preguntas en lenguaje natural desde el mismo chat. La tarea programada de Codex que ya hace la búsqueda semanal servirá de referencia para validar el envío de Telegram.
 
 El alcance cubre el descubrimiento y la recomendación de actividades respaldadas por fuentes verificables. Quedan fuera el alta automática de otras familias, la compra de entradas, las reservas y las garantías de disponibilidad o idoneidad. Si la fuente omite un detalle opcional, el bot indica que está sin confirmar.
 
 ## Orden de entrega
 
-El trabajo activo prepara la configuración de agentes y la documentación de gobernanza. Después, se ejecutan las siguientes tareas. Las dependencias se refieren a los pasos de esta tabla.
+El paso 3 está implementado. La base Python se instala, arranca en local y cuenta con comprobaciones automatizadas. La siguiente entrega es el modelado de perfiles y actividades del paso 4. Las dependencias se refieren a los pasos de esta tabla.
 
 | Paso | Tipo y título propuesto | Objetivo | Depende de | Criterio de aceptación |
 | --- | --- | --- | --- | --- |

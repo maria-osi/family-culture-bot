@@ -1,0 +1,1 @@
+"""Integraciones transversales de ejecución."""

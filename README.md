@@ -17,4 +17,30 @@ Los secretos del bot se configurarán mediante variables de entorno. Para desarr
 
 ## Estado
 
-La implementación está pendiente. La [hoja de ruta](docs/ROADMAP.md) detalla el orden de entrega y la [arquitectura](docs/ARCHITECTURE.md) describe cómo se conectarán los componentes.
+La base de la aplicación es instalable y tiene un punto de entrada local. Los hitos de perfiles, búsqueda y envío por Telegram siguen el orden de la [hoja de ruta](docs/ROADMAP.md).
+
+## Instalación y arranque local
+
+Usa Python 3.12 o posterior. Desde la raíz de una copia limpia, crea un entorno virtual e instala el paquete con las herramientas de desarrollo.
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install '.[dev]'
+python -m family_culture_bot
+```
+
+El comando confirma que la base está disponible y termina con código 0. Funciona desde cualquier directorio con el entorno activo, sin archivo `.env`, credenciales ni conexiones de red.
+
+## Comprobaciones
+
+Ejecuta estos comandos desde la raíz con el entorno virtual activo.
+
+```sh
+python -m pytest
+ruff check .
+ruff format --check .
+lint-imports
+```
+
+Import Linter analiza la copia importable del paquete. Reinstala el paquete después de editar las fuentes o usa `python -m pip install -e '.[dev]'` para desarrollar con una instalación editable.

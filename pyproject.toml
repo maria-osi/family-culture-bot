@@ -1,0 +1,115 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "family-culture-bot"
+version = "0.1.0"
+description = "Bot para descubrir actividades culturales infantiles."
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8.4", "ruff>=0.11", "import-linter>=2.17"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py312"
+include = ["src/**/*.py", "tests/**/*.py"]
+
+[tool.ruff.lint]
+extend-select = ["I"]
+
+[tool.importlinter]
+root_package = "family_culture_bot"
+
+# Los contratos de capa comprueban imports directos para permitir el flujo transitivo.
+[[tool.importlinter.contracts]]
+name = "Frontera de presentación"
+type = "forbidden"
+source_modules = ["family_culture_bot.presentation"]
+forbidden_modules = ["family_culture_bot.domain", "family_culture_bot.infrastructure"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Frontera de aplicación"
+type = "forbidden"
+source_modules = ["family_culture_bot.application"]
+forbidden_modules = [
+    "family_culture_bot.presentation",
+    "family_culture_bot.infrastructure",
+    "family_culture_bot.platform",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Frontera de dominio"
+type = "forbidden"
+source_modules = ["family_culture_bot.domain"]
+forbidden_modules = [
+    "family_culture_bot.presentation",
+    "family_culture_bot.application",
+    "family_culture_bot.infrastructure",
+    "family_culture_bot.platform",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Frontera de infraestructura"
+type = "forbidden"
+source_modules = ["family_culture_bot.infrastructure"]
+forbidden_modules = ["family_culture_bot.presentation"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Frontera de shared"
+type = "forbidden"
+source_modules = ["family_culture_bot.shared"]
+forbidden_modules = [
+    "family_culture_bot.presentation",
+    "family_culture_bot.application",
+    "family_culture_bot.domain",
+    "family_culture_bot.infrastructure",
+    "family_culture_bot.platform",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Frontera de platform"
+type = "forbidden"
+source_modules = ["family_culture_bot.platform"]
+forbidden_modules = [
+    "family_culture_bot.presentation",
+    "family_culture_bot.domain",
+    "family_culture_bot.infrastructure",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Raíz de composición independiente"
+type = "forbidden"
+source_modules = [
+    "family_culture_bot.presentation",
+    "family_culture_bot.application",
+    "family_culture_bot.domain",
+    "family_culture_bot.infrastructure",
+    "family_culture_bot.shared",
+    "family_culture_bot.platform",
+]
+forbidden_modules = ["family_culture_bot.__main__"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Módulos privados dentro de su paquete"
+type = "private_modules"
+
+[[tool.importlinter.contracts]]
+name = "Módulos hermanos sin ciclos"
+type = "acyclic_siblings"
+ancestors = ["family_culture_bot"]

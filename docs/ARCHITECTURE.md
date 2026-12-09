@@ -1,6 +1,6 @@
 # Arquitectura de Family Culture Bot
 
-El bot será un solo proceso Python para un dominio de descubrimiento de actividades culturales. Telegram y el programador compartirán los casos de uso de búsqueda. El [roadmap](ROADMAP.md) describe la entrega y los flujos previstos. Las rutas de código y pruebas de este mapa se crearán conforme avance la implementación.
+El bot será un solo proceso Python para un dominio de descubrimiento de actividades culturales. Telegram y el programador compartirán los casos de uso de búsqueda. La base Python ya contiene los paquetes del mapa, el punto de entrada local y las pruebas de arranque y fronteras. El [roadmap](ROADMAP.md) describe la entrega y los flujos previstos.
 
 ## Mapa de capas
 
@@ -23,18 +23,18 @@ Los datos que cruzan fronteras se transforman en contratos explícitos. Las enti
 
 | Ruta | Rol | Decisión |
 | --- | --- | --- |
-| `presentation/telegram/` | Entrada de Telegram | La biblioteca de Telegram queda por decidir durante el arranque del proyecto. Se propone un cliente con long polling para el piloto. |
-| `presentation/schedule/` | Entrada del programador | El mecanismo de programación queda por decidir. Se propone configurarlo con zona `Europe/Madrid` y persistir el estado de cada envío. |
+| `presentation/telegram/` | Entrada de Telegram | La biblioteca se decidirá al integrar Telegram. El piloto usará long polling. |
+| `presentation/schedule/` | Entrada del programador | El mecanismo se decidirá al implementar el envío semanal. La programación usará la zona `Europe/Madrid`. |
 
 ## Intensidad y organización
 
-- Intensidad completa porque el dominio contiene reglas de elegibilidad, prioridad y repetición.
+- Intensidad completa para las reglas de elegibilidad, prioridad y repetición previstas en el dominio.
 - Organización por capa para un solo dominio.
 - Nombres de archivo en inglés y `snake_case`. Cada caso de uso tendrá su propia unidad.
 
 ## Estilo de los casos de uso
 
-Por decidir durante el arranque del paquete. Se proponen funciones con dependencias explícitas recibidas mediante puertos.
+Los casos de uso serán funciones con dependencias explícitas recibidas mediante puertos.
 
 ## Vocabulario de operaciones
 
@@ -42,13 +42,13 @@ Cada operación usa un verbo y un objeto del dominio. El verbo de lectura es `fi
 
 ## Errores de dominio
 
-El catálogo vivirá en `domain/` y usará códigos estables. El arranque del paquete fijará una única representación de errores. Se proponen excepciones tipadas de Python y las categorías iniciales `VALIDATION`, `NOT_FOUND` y `CONFLICT` cuando correspondan. Una búsqueda sin coincidencias es un resultado válido. Un fallo de fuente es un error técnico que se traduce a un mensaje de servicio degradado. Los registros técnicos excluyen secretos y datos de las familias.
+El catálogo vivirá en `domain/`. Los errores de dominio se representarán con excepciones tipadas de Python y códigos estables. Las categorías iniciales serán `VALIDATION`, `NOT_FOUND` y `CONFLICT` cuando correspondan. Una búsqueda sin coincidencias es un resultado válido. Un fallo de fuente es un error técnico que se traduce a un mensaje de servicio degradado. Los registros técnicos excluyen secretos y datos de las familias.
 
 ## Verificación de fronteras
 
-- Herramienta prevista `import-linter`, declarada como dependencia de desarrollo del paquete Python.
-- Comando previsto `lint-imports`, desde la raíz con el paquete instalado.
-- La configuración y los contratos de importación se incorporarán al preparar el paquete. Comprobarán ciclos, dependencias hacia capas externas y acceso a módulos internos. [Documentación de Import Linter](https://import-linter.readthedocs.io/en/stable/usage.html).
+- Herramienta `import-linter`, declarada en el extra `dev` de `pyproject.toml`.
+- Comando `lint-imports`, desde la raíz con el paquete instalado. El [README](../README.md#comprobaciones) indica cómo analizar las fuentes durante el desarrollo.
+- Los contratos de `pyproject.toml` comprueban las dependencias directas prohibidas entre capas y hacia la raíz de composición, los ciclos entre módulos hermanos y los imports de módulos con prefijo privado desde fuera de su paquete padre. [Configuración de Import Linter](https://import-linter.readthedocs.io/en/stable/get_started/configure/).
 
 ## Excepciones y decisiones
 

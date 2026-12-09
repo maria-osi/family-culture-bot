@@ -5,7 +5,7 @@ Fecha: 2026-12-04.
 
 ## Descripción del sistema
 
-Family Culture Bot se diseñará como bot de Telegram en Python. Consultará agendas culturales verificables, normalizará las actividades y descartará las caducadas, duplicadas o incompatibles. Después ordenará los resultados y entregará recomendaciones. En el piloto personal, el archivo YAML privado conserva solo el nombre de la persona adulta y queda fuera de Git. Los filtros de consulta se usan en la sesión y el bot descarta sus mensajes y datos de entrega al terminar la operación. El resumen de los viernes usará plantillas. La integración de Groq para consultas y redacción opcional corresponde a la fase de chatbot.
+La aplicación Python consulta bajo demanda la agenda cultural del Ayuntamiento de Madrid y normaliza sus fichas. El bot de Telegram previsto filtrará las actividades caducadas, duplicadas o incompatibles, ordenará los resultados y entregará recomendaciones. En el piloto personal, el archivo YAML privado conserva solo el nombre de la persona adulta y queda fuera de Git. Los filtros se usarán durante la consulta y el bot descartará los mensajes y datos de entrega al terminar la operación. El resumen de los viernes usará plantillas. La integración de Groq para consultas y redacción opcional corresponde a la fase de chatbot.
 
 El alojamiento del piloto se define por sus requisitos de acceso, región, conservación y eliminación. La [DPIA](dpia.md#piloto-personal) recoge la comprobación previa al uso real.
 
@@ -21,7 +21,9 @@ Fuente: docs/CONSTITUTION.md, secciones «Objetivo», «Alcance» y «Datos pers
 
 ## Modelos y datos
 
-El candidato inicial es `openai/gpt-oss-20b`, alojado en Groq y configurable mediante `GROQ_MODEL`. La primera prueba de Groq usará ejemplos sintéticos en español. Tras verificar las condiciones de uso real, el modelo interpretará frases reconstruidas localmente con zona pública y fecha admitidas. La redacción opcional recibirá solo hechos públicos de actividades normalizadas. El nombre permanece en el perfil local. La aplicación validará los filtros y preparará las fichas y los enlaces. Los datos de actividades procederán de fuentes oficiales, municipales, culturales y comunitarias verificables.
+La aplicación obtiene las actividades de la agenda pública municipal sin enviar datos del perfil. Normaliza los campos de las fichas y conserva la procedencia y los enlaces del dominio municipal.
+
+El candidato inicial es `openai/gpt-oss-20b`, alojado en Groq y configurable mediante `GROQ_MODEL`. La primera prueba de Groq usará ejemplos sintéticos en español. Tras verificar las condiciones de uso real, el modelo interpretará frases reconstruidas localmente con zona pública y fecha admitidas. La redacción opcional recibirá solo hechos públicos de actividades normalizadas. El nombre permanece en el perfil local. La aplicación validará los filtros y preparará las fichas y los enlaces.
 
 > **Hueco:** confirmar el candidato con una evaluación en español y comprobar condiciones, contenido, metadatos, región, acceso, retención y eliminación en Groq antes del uso real. El procedimiento figura en la [DPIA](dpia.md#comprobaciones-antes-de-usar-datos-reales).
 
@@ -29,7 +31,9 @@ Fuente: README.md; docs/ROADMAP.md; config/search_policy.yml; config/profiles.ex
 
 ## Evaluación
 
-La evaluación prevista comprobará fechas futuras, compatibilidad de edad, localización, precio, enlace verificable, deduplicación y ausencia de afirmaciones inventadas. Las pruebas automatizadas previstas son `python -m pytest`, con `ruff check .` y `ruff format --check .` como comprobaciones de calidad. La familia conserva la decisión final sobre cada actividad.
+El proyecto ejecuta las pruebas automatizadas con `python -m pytest` y comprueba la calidad del código con `ruff check .` y `ruff format --check .`.
+
+La evaluación del recomendador comprobará fechas futuras, compatibilidad de edad, localización, precio, enlaces verificables, deduplicación y ausencia de afirmaciones inventadas. La familia conserva la decisión final sobre cada actividad.
 
 > **Hueco:** definir un conjunto de casos de evaluación, umbrales de aceptación y métricas antes del primer despliegue.
 

@@ -6,7 +6,7 @@ El alcance cubre el descubrimiento y la recomendación de actividades respaldada
 
 ## Orden de entrega
 
-Los pasos 3 y 4 están implementados. La aplicación arranca en local, carga el perfil piloto y valida los modelos de filtros y actividades. La siguiente entrega es la integración de fuentes del paso 5. Las dependencias se refieren a los pasos de esta tabla.
+La aplicación arranca en local, carga el perfil piloto, valida los modelos de filtros y actividades y consulta su primera fuente municipal. La siguiente entrega es el paso 6, que aplicará los filtros, ordenará las coincidencias y eliminará los duplicados. Las dependencias se refieren a los pasos de esta tabla.
 
 | Paso | Tipo y título propuesto | Objetivo | Depende de | Criterio de aceptación |
 | --- | --- | --- | --- | --- |
@@ -24,7 +24,7 @@ Los pasos 3 y 4 están implementados. La aplicación arranca en local, carga el 
 
 **Telegram Bot API.** El bot será una aplicación Python en ejecución. Para el piloto usará `getUpdates` con long polling para recibir mensajes y `sendMessage` para responder o enviar el resumen al chat privado autorizado. Solo requiere conexiones salientes. El programador activará el envío de los viernes en una hora configurable de Madrid. [Referencia de Telegram Bot API](https://core.telegram.org/bots/api).
 
-**Fuentes de actividades.** Cada adaptador lee una agenda cultural de la lista permitida mediante su API, sus datos publicados o su página, según lo que ofrezca. Los adaptadores devuelven un formato común con procedencia y enlace. Python aplica las reglas de búsqueda y ordena las coincidencias con la [política del proyecto](../config/search_policy.yml).
+**Fuentes de actividades.** El adaptador municipal consulta la agenda bajo demanda y devuelve fichas normalizadas con procedencia y enlace. Si la agenda está vacía, devuelve cero fichas y cero descartes. Si solo algunas entradas son inválidas, devuelve las fichas válidas y el número de descartes. Un fallo de acceso, una respuesta inválida o el descarte de todas las entradas generan un error técnico. El paso 6 aplicará la [política de búsqueda](../config/search_policy.yml) a las fichas obtenidas.
 
 **Estado local.** En el piloto, `config/profiles.yml` conserva solo el nombre de su titular. Los filtros de consulta se usan durante la sesión. La deduplicación del catálogo se basa en los datos públicos de las actividades. Cualquier estado posterior de entrega deberá respetar el alcance del piloto, que excluye un historial personal persistente.
 

@@ -4,7 +4,7 @@ Bot de Telegram para encontrar actividades culturales infantiles por zona, edad,
 
 ## Funcionamiento previsto
 
-1. Los adaptadores consultarán agendas verificables, como las del Ayuntamiento de Madrid, bibliotecas, centros culturales y museos.
+1. El primer adaptador consulta la agenda cultural del Ayuntamiento de Madrid. La cobertura podrá ampliarse con fuentes verificables de bibliotecas, centros culturales y museos.
 2. Python filtrará y ordenará las actividades con la política de búsqueda y los filtros de la consulta cuando proceda. Las fichas mostrarán fecha, lugar, edad, precio y enlace a la fuente, junto con los detalles de inscripción disponibles.
 3. Telegram entregará el resumen semanal mediante plantillas. El piloto descarta los datos de entrega tras cada operación.
 4. La prueba inicial de Groq usará ejemplos sintéticos. El chatbot usará Groq para interpretar preguntas en lenguaje natural una vez verificado el flujo real. La aplicación aplicará los filtros y preparará la respuesta a partir de las actividades obtenidas.
@@ -19,7 +19,9 @@ Los secretos del bot se configurarán mediante variables de entorno. Para desarr
 
 ## Estado
 
-La aplicación arranca en local, carga el perfil piloto bajo demanda y valida los modelos de filtros y actividades. La siguiente entrega integrará las primeras fuentes según la [hoja de ruta](docs/ROADMAP.md).
+La aplicación arranca en local sin conexiones de red, carga el perfil piloto bajo demanda y valida los modelos de filtros y actividades. La siguiente entrega aplicará la política de selección a las actividades según la [hoja de ruta](docs/ROADMAP.md).
+
+La aplicación consulta la agenda municipal bajo demanda mediante el caso de uso `find_cultural_activities(MadridActivitySource())`. Cada ficha normalizada conserva la procedencia y el enlace municipal. Los datos proceden del [recurso JSON del Ayuntamiento de Madrid](https://datos.madrid.es/dataset/206974-0-agenda-eventos-culturales-100/resource/206974-0-agenda-eventos-culturales-100-json), publicado bajo licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## Instalación y arranque local
 

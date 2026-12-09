@@ -11,13 +11,15 @@ Bot de Telegram para encontrar actividades culturales infantiles por zona, edad,
 
 ## Configuración
 
-El piloto guardará solo el nombre de la persona titular en `config/profiles.yml`, que queda fuera de Git. El [perfil de ejemplo](config/profiles.example.yml) muestra el modelo general con datos ficticios. La [política del piloto](docs/dpia.md#piloto-personal) detalla el acceso, la retirada del nombre y las comprobaciones previas al uso real. La [política de búsqueda](config/search_policy.yml) recoge las fuentes iniciales, los campos requeridos y el orden de los criterios.
+El piloto guarda solo el nombre de la persona titular en `config/profiles.yml`, que Git ignora. La estructura YAML admite únicamente `profiles.pilot.display_name`. El nombre debe ser un texto con contenido y la carga recorta los espacios exteriores. Los filtros de consulta se mantienen en memoria y el catálogo de actividades se gestiona por separado.
+
+El [perfil de ejemplo](config/profiles.example.yml) ilustra el alcance general con datos ficticios. Consulta la [política del piloto](docs/dpia.md#piloto-personal) para gestionar el acceso, corregir o retirar el nombre y completar las comprobaciones previas al uso real. La [política de búsqueda](config/search_policy.yml) recoge las fuentes iniciales, los campos requeridos y el orden de los criterios.
 
 Los secretos del bot se configurarán mediante variables de entorno. Para desarrollo local, el archivo `.env` está excluido de Git.
 
 ## Estado
 
-La base de la aplicación es instalable y tiene un punto de entrada local. Los hitos de perfiles, búsqueda y envío por Telegram siguen el orden de la [hoja de ruta](docs/ROADMAP.md).
+La aplicación arranca en local, carga el perfil piloto bajo demanda y valida los modelos de filtros y actividades. La siguiente entrega integrará las primeras fuentes según la [hoja de ruta](docs/ROADMAP.md).
 
 ## Instalación y arranque local
 
@@ -31,6 +33,26 @@ python -m family_culture_bot
 ```
 
 El comando confirma que la base está disponible y termina con código 0. Funciona desde cualquier directorio con el entorno activo, sin archivo `.env`, credenciales ni conexiones de red.
+
+### Prueba de carga del perfil
+
+Con el entorno virtual activo, ejecuta este ejemplo con un nombre ficticio en un archivo temporal.
+
+```sh
+python - <<'PY'
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from family_culture_bot.application.find_family_profile import find_family_profile
+from family_culture_bot.infrastructure.profiles.yaml_profile_reader import YamlProfileReader
+
+with TemporaryDirectory() as directory:
+    path = Path(directory) / "profiles.yml"
+    path.write_text("profiles:\n  pilot:\n    display_name: Persona de ejemplo\n", encoding="utf-8")
+    profile = find_family_profile(YamlProfileReader(path))
+    assert profile.display_name == "Persona de ejemplo"
+PY
+```
 
 ## Comprobaciones
 

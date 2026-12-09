@@ -17,12 +17,13 @@ Objetivo, alcance y principios: [docs/CONSTITUTION.md](docs/CONSTITUTION.md).
 
 ## Comandos
 
-Los comandos de comprobación se usarán cuando el proyecto tenga instaladas sus herramientas de Python.
+Instala el paquete y el extra `dev` en un entorno virtual con Python 3.12 o posterior. Sigue las instrucciones del [README](README.md#instalación-y-arranque-local). Ejecuta las comprobaciones desde la raíz del repositorio con el entorno activo.
 
+- Arranque local: `python -m family_culture_bot`.
 - Pruebas: `python -m pytest`.
 - Lint: `ruff check .`.
 - Formato: `ruff format --check .`.
-- Instalación y arranque: por definir cuando se creen el manifiesto Python y el punto de entrada.
+- Fronteras de importación: `lint-imports`.
 
 ## Cómo se trabaja
 

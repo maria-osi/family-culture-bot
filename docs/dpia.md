@@ -5,6 +5,8 @@ Reglamento (UE) 2016/679, art. 35. Fecha: 2026-12-04.
 
 ## Datos del proyecto
 
+Estos datos describen el alcance general. El apartado siguiente define el piloto personal.
+
 - **Rol en el tratamiento:** responsable.
 - **Interesados:** personas adultas usuarias y sus hijos, incluidos menores de 14 años.
 - **Categorías especiales:** no se solicitan ni almacenan categorías especiales del artículo 9 del RGPD.
@@ -12,7 +14,36 @@ Reglamento (UE) 2016/679, art. 35. Fecha: 2026-12-04.
 
 Fuente: docs/CONSTITUTION.md, sección «Datos personales»
 
-## 1. Descripción del tratamiento y sus fines
+## Piloto personal
+
+Una sola persona adulta operará el bot para sí misma en su chat privado de Telegram. El nombre es un dato personal y el único campo persistente del perfil. El piloto excluye el alta de familias, los datos de menores, las preferencias personales adicionales y el historial de consultas o envíos.
+
+| Dato y origen | Finalidad y destino | Acceso, conservación y eliminación |
+| --- | --- | --- |
+| Nombre introducido por su titular | Distinguir su perfil en `config/profiles.yml`, excluido de Git. | Su titular lo consulta y corrige. Se conserva mientras use el piloto y se retira al terminar la prueba, dejar de usarlo o decidir borrarlo. |
+| Actividades, lugares y fechas de agendas públicas | Buscar y presentar fichas verificables. El bot maneja el catálogo y Telegram recibe las fichas para entregarlas. Groq puede recibir hechos públicos seleccionados para redactar. | El bot puede conservar el catálogo separado del perfil y de los envíos por chat. Actualiza o descarta los datos al caducar. |
+| Mensaje, identificador del chat y filtros de la consulta | Telegram entrega el mensaje. El bot comprueba el chat autorizado y usa el identificador para responder. Aplica los filtros solo en esa consulta. | El bot usa esos datos en memoria durante la operación y los descarta al terminar. La configuración de acceso se gestiona fuera de Git y del perfil. La conservación en Telegram depende de las condiciones del servicio que se verifiquen. |
+| Frase reconstruida localmente con zona pública y expresión de fecha admitidas, o hechos públicos seleccionados | Groq recibe la frase para interpretar o los hechos para redactar. El contenido excluye el nombre, el perfil, el mensaje original, los identificadores de Telegram y los secretos. | El bot descarta la consulta al terminar. El acceso, la región, la retención y la eliminación en Groq se comprueban antes del uso real, también para los metadatos de la cuenta y la solicitud. |
+
+El alojamiento, local o externo, se evaluará según los archivos y datos en tránsito a los que pueda acceder, quién puede verlos y las condiciones de conservación y eliminación. La persona titular consultará esta política antes de usar datos reales. Si se aplica el RGPD, la persona responsable justificará la base por finalidad y completará la información exigible, incluidos los derechos y un contacto cuando corresponda.
+
+Para corregir o retirar el nombre, la persona titular editará o eliminará el archivo privado y retirará la versión anterior de cualquier ubicación bajo su control. Si existen copias, serán cifradas y de acceso restringido. Se eliminará la versión anterior cuando sea posible o se mantendrá fuera del uso activo hasta que caduque la copia, con el plazo documentado. Antes de reactivar una restauración se aplicará la corrección o retirada pendiente. Si procede aplicar derechos o bloqueo, se documentarán el alcance sobre destinatarios, la atención y el plazo aplicable.
+
+La prueba inicial de Groq usa datos sintéticos. Si el bot no puede reconstruir la frase admitida, usa reglas locales o pide reformular la consulta. El resumen semanal y la alternativa a una redacción fallida usan plantillas.
+
+### Comprobaciones antes de usar datos reales
+
+| Comprobación | Responsable | Evidencia esperada | Si queda pendiente |
+| --- | --- | --- | --- |
+| Uso exclusivamente personal, una persona adulta, acceso privado y ausencia de publicación de datos personales. El piloto encaja en principio en la exención doméstica (RGPD, art. 2.2.c y considerando 18). | Titular del piloto | Alcance confirmado y revisión antes de cambiar finalidad, ampliar acceso o publicar datos personales. | Mantener la prueba sintética y reevaluar el alcance. |
+| Minimización del nombre, información y retirada, incluidas las copias si existen. | Titular del piloto | Inspección con nombre ficticio, política disponible y recorrido de corrección, retirada y restauración. | Mantener el perfil con datos sintéticos. |
+| Seguridad del chat, los archivos, las comunicaciones, los registros y los errores. | Titular del piloto | Comprobación del chat autorizado, acceso mínimo, protección en tránsito y del almacenamiento, y ausencia de datos personales o secretos en registros y errores. | Mantener pendiente el flujo real afectado. |
+| Condiciones de Telegram, Groq y el alojamiento elegido, por cuenta y operación. | Titular del piloto | Registro de finalidad, destinatario, datos de negocio y técnicos, quién determina fines y medios, región y países de tratamiento y acceso, acceso efectivo, retención y eliminación. Cuando proceda, incluir avisos, función de cada proveedor, contrato de encargo y evidencia del mecanismo de transferencia. | Mantener pendiente la integración real afectada y usar la alternativa local si está prevista. |
+| Contenido y metadatos de Groq. | Titular del piloto | Inspección con entrada sintética del contenido efectivo y revisión de posibles vínculos con una persona por cuenta, IP, hora o registros. Registrar la configuración de retención y la decisión sobre retención cero. | Limitar Groq a pruebas sintéticas y usar reglas locales o plantillas en el flujo real. |
+
+Las comprobaciones de esta lista están previstas. Los recorridos documentales usan ejemplos sintéticos sin invocar servicios ni aportar credenciales. Los proveedores conservan las obligaciones que les correspondan según sus funciones y los datos que reciban, incluidos los metadatos vinculables.
+
+## 1. Descripción del tratamiento y sus fines en el alcance general
 
 El bot tratará el identificador necesario para mantener la conversación de Telegram, ciudad, zonas de búsqueda, edades infantiles, fechas, presupuesto, intereses e historial de actividades ya enviadas. Los datos se usarán para buscar, filtrar, ordenar y entregar recomendaciones culturales, evitar repeticiones y enviar avisos solicitados. Los perfiles y el historial se conservarán mientras estén activos y se eliminarán tras una solicitud válida o doce meses de inactividad.
 
@@ -20,7 +51,7 @@ Las fuentes de actividades son agendas públicas y verificables. Para interpreta
 
 Fuente: README.md; docs/ROADMAP.md; config/profiles.example.yml; config/search_policy.yml; entrevista (2026-12-04)
 
-## 2. Necesidad y proporcionalidad
+## 2. Necesidad y proporcionalidad en el alcance general
 
 La finalidad exige conocer un área aproximada, la edad o franja de edad, las fechas, el presupuesto y los intereses. No necesita el nombre real del menor, su dirección exacta ni categorías especiales. El plazo propuesto es la vida activa del perfil, con eliminación automática tras doce meses de inactividad.
 
@@ -44,7 +75,7 @@ Fuente: docs/CONSTITUTION.md, secciones «Principios» y «Datos personales»; e
 
 Fuente: docs/CONSTITUTION.md; README.md; data-protection-guideline, checklist v0.1.0; entrevista (2026-12-04)
 
-## 4. Medidas previstas
+## 4. Medidas previstas para el alcance general
 
 | Riesgo | Medida | Estado |
 | --- | --- | --- |
@@ -60,7 +91,7 @@ Fuente: docs/CONSTITUTION.md; README.md; data-protection-guideline, checklist v0
 
 Fuente: docs/CONSTITUTION.md, sección «Principios»; README.md; docs/ROADMAP.md; data-protection-guideline, checklist v0.1.0; entrevista (2026-12-04)
 
-> **Hueco:** revisar condiciones, región de tratamiento y controles de retención de Groq antes de activar la interpretación externa de consultas.
+> **Hueco:** completar la revisión de Groq antes de activar la interpretación externa con datos reales. La lista del piloto recoge las comprobaciones.
 
 ## Registro local de trazas
 

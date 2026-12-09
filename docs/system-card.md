@@ -5,27 +5,25 @@ Fecha: 2026-12-04.
 
 ## Descripción del sistema
 
-Family Culture Bot se diseñará como bot de Telegram en Python. Recogerá preferencias familiares, consultará agendas culturales verificables, normalizará las actividades y descartará las caducadas, duplicadas o incompatibles. Después ordenará los resultados y entregará recomendaciones. El perfil privado del piloto se leerá de un archivo YAML excluido de Git. SQLite almacenará el historial de recomendaciones. El resumen de los viernes usará plantillas. En la fase de chatbot, la API de Groq interpretará consultas y podrá ayudar a redactar explicaciones.
+Family Culture Bot se diseñará como bot de Telegram en Python. Consultará agendas culturales verificables, normalizará las actividades y descartará las caducadas, duplicadas o incompatibles. Después ordenará los resultados y entregará recomendaciones. En el piloto personal, el archivo YAML privado conserva solo el nombre de la persona adulta y queda fuera de Git. Los filtros de consulta se usan en la sesión y el bot descarta sus mensajes y datos de entrega al terminar la operación. El resumen de los viernes usará plantillas. La integración de Groq para consultas y redacción opcional corresponde a la fase de chatbot.
 
-El despliegue previsto es una instancia gestionada por el proyecto en una región de la UE o del EEE.
-
-> **Hueco:** elegir y documentar el proveedor, la región exacta, la arquitectura del despliegue y las copias de seguridad.
+El alojamiento del piloto se define por sus requisitos de acceso, región, conservación y eliminación. La [DPIA](dpia.md#piloto-personal) recoge la comprobación previa al uso real.
 
 Fuente: README.md; docs/ROADMAP.md; docs/ARCHITECTURE.md; config/search_policy.yml; entrevista (2026-12-04)
 
 ## Uso previsto y fuera de uso
 
 - **Uso previsto:** ayudar a familias a descubrir actividades culturales infantiles compatibles con ubicación, edad, fecha y presupuesto.
-- **Usuarios:** personas adultas que buscan actividades para sus familias, incluidos hogares con menores de 14 años.
+- **Usuarios:** una única persona adulta en el piloto, en su chat privado. El alcance general contempla a personas adultas que buscan actividades para sus familias.
 - **Fuera de uso:** comprar entradas, realizar reservas, garantizar disponibilidad o idoneidad, evaluar familias, tomar decisiones con efectos jurídicos o inventar datos no confirmados.
 
 Fuente: docs/CONSTITUTION.md, secciones «Objetivo», «Alcance» y «Datos personales»; entrevista (2026-12-04)
 
 ## Modelos y datos
 
-El candidato inicial es `openai/gpt-oss-20b`, alojado en Groq y configurable mediante `GROQ_MODEL`. El modelo interpretará frases de búsqueda minimizadas y, cuando se use para redactar, recibirá hechos de actividades normalizadas. La aplicación validará los filtros y preparará las fichas y los enlaces. Los datos de actividades procederán de fuentes oficiales, municipales, culturales y comunitarias verificables. La persona usuaria aportará los datos familiares necesarios para buscar y filtrar. No hay modelo propio ni conjunto de entrenamiento propio.
+El candidato inicial es `openai/gpt-oss-20b`, alojado en Groq y configurable mediante `GROQ_MODEL`. La primera prueba de Groq usará ejemplos sintéticos en español. Tras verificar las condiciones de uso real, el modelo interpretará frases reconstruidas localmente con zona pública y fecha admitidas. La redacción opcional recibirá solo hechos públicos de actividades normalizadas. El nombre permanece en el perfil local. La aplicación validará los filtros y preparará las fichas y los enlaces. Los datos de actividades procederán de fuentes oficiales, municipales, culturales y comunitarias verificables.
 
-> **Hueco:** confirmar el candidato con una evaluación en español, fijar el modelo efectivo y documentar condiciones, región de tratamiento y controles de retención de Groq antes de activarlo.
+> **Hueco:** confirmar el candidato con una evaluación en español y comprobar condiciones, contenido, metadatos, región, acceso, retención y eliminación en Groq antes del uso real. El procedimiento figura en la [DPIA](dpia.md#comprobaciones-antes-de-usar-datos-reales).
 
 Fuente: README.md; docs/ROADMAP.md; config/search_policy.yml; config/profiles.example.yml; entrevista (2026-12-04)
 

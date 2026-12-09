@@ -6,7 +6,7 @@ El alcance cubre el descubrimiento y la recomendación de actividades respaldada
 
 ## Orden de entrega
 
-El paso 3 está implementado. La base Python se instala, arranca en local y cuenta con comprobaciones automatizadas. La siguiente entrega es el modelado de perfiles y actividades del paso 4. Las dependencias se refieren a los pasos de esta tabla.
+Los pasos 3 y 4 están implementados. La aplicación arranca en local, carga el perfil piloto y valida los modelos de filtros y actividades. La siguiente entrega es la integración de fuentes del paso 5. Las dependencias se refieren a los pasos de esta tabla.
 
 | Paso | Tipo y título propuesto | Objetivo | Depende de | Criterio de aceptación |
 | --- | --- | --- | --- | --- |
@@ -45,7 +45,7 @@ El resumen semanal funcionará con plantillas desde su primera versión. Si Groq
 
 ## Configuración privada y terceros
 
-- `config/profiles.yml` está excluido de Git. El único dato persistente del perfil piloto es el nombre. La autorización del chat se gestiona fuera del perfil y de Git.
+- `config/profiles.yml` está excluido de Git. El nombre es el único dato persistente del perfil piloto y se configura en `profiles.pilot.display_name`. La autorización del chat se gestiona fuera del perfil y de Git.
 - `GROQ_API_KEY` y `TELEGRAM_BOT_TOKEN` se cargarán desde el entorno. En desarrollo pueden configurarse en `.env`, que está excluido de Git. El despliegue usará el mecanismo de secretos del alojamiento.
 - Para interpretar una consulta con Groq, Python reconstruirá la frase con la zona pública y fecha admitidas. Si no puede hacerlo, pedirá una reformulación o usará el intérprete local. Para redactar, enviará solo hechos autorizados de actividades públicas. La selección y verificación de fuentes se hacen en Python.
 - La prueba inicial de Groq usa ejemplos sintéticos. Antes del uso real se comprobarán las condiciones de Telegram, Groq y el alojamiento según la [política del piloto](dpia.md#piloto-personal) y el [modelo de riesgos](security.md). [Controles de datos de Groq](https://console.groq.com/docs/your-data).

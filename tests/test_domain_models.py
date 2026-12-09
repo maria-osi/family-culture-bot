@@ -1,6 +1,7 @@
 from dataclasses import replace
 from datetime import date, time
 from decimal import Decimal
+from traceback import format_exception
 
 import pytest
 
@@ -121,3 +122,13 @@ def test_cultural_activity_rejects_inconsistent_values(
         replace(ACTIVITY, **fields)
 
     assert error.value.code == f"activity.{code}.invalid"
+
+
+def test_cultural_activity_keeps_the_url_parser_failure_private() -> None:
+    with pytest.raises(DomainError) as caught:
+        replace(ACTIVITY, source_url="https://[example.org/taller")
+
+    error = caught.value
+    assert error.code == "activity.source_url.invalid"
+    assert isinstance(error.cause, ValueError)
+    assert str(error.cause) not in "".join(format_exception(error))

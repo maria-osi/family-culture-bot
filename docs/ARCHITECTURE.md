@@ -42,7 +42,11 @@ Cada operación usa un verbo y un objeto del dominio. El verbo de lectura es `fi
 
 ## Errores de dominio
 
-El catálogo vivirá en `domain/`. Los errores de dominio se representarán con excepciones tipadas de Python y códigos estables. Las categorías iniciales serán `VALIDATION`, `NOT_FOUND` y `CONFLICT` cuando correspondan. Una búsqueda sin coincidencias es un resultado válido. Un fallo de fuente es un error técnico que se traduce a un mensaje de servicio degradado. Los registros técnicos excluyen secretos y datos de las familias.
+El catálogo de `domain/` define excepciones tipadas de Python con categorías y códigos estables. Una única fábrica resuelve las combinaciones de etiqueta y razón del catálogo. Las categorías previstas son `VALIDATION`, `NOT_FOUND` y `CONFLICT`, según el fallo.
+
+La infraestructura traduce los fallos previstos a los errores de dominio del catálogo. El lector de perfiles clasifica la ausencia del archivo como `NOT_FOUND` y la configuración inválida como `VALIDATION`. Los demás `OSError` de lectura se propagan con su tipo técnico original. Una búsqueda sin coincidencias es un resultado válido. Un fallo de fuente es un error técnico que se traduce a un mensaje de servicio degradado.
+
+Al traducir una excepción, se conserva su causa original en memoria para el diagnóstico interno. La representación del error traducido y su traceback normal muestran el mensaje del catálogo y omiten la causa. Las salidas al usuario y los registros técnicos excluyen las causas originales, los secretos y los datos de las familias.
 
 ## Verificación de fronteras
 

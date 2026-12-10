@@ -7,13 +7,21 @@ Bot de Telegram para encontrar actividades culturales infantiles por zona, edad,
 1. El primer adaptador consulta la agenda cultural del Ayuntamiento de Madrid. La cobertura podrá ampliarse con fuentes verificables de bibliotecas, centros culturales y museos.
 2. Python filtra, deduplica y ordena las fichas municipales según los criterios disponibles. El resumen mostrará fecha, lugar, edad, precio, enlace a la fuente y detalles de inscripción cuando consten.
 3. Telegram entrega el resumen semanal compuesto con plantillas. El bot no guarda el chat en el registro y conserva solo el registro local de envíos descrito en la configuración.
-4. La prueba inicial de Groq usará ejemplos sintéticos. El chatbot usará Groq para interpretar preguntas en lenguaje natural una vez verificado el flujo real. La aplicación aplicará los filtros y preparará la respuesta a partir de las actividades obtenidas.
+4. La prueba inicial de Groq usará ejemplos sintéticos. La persona titular acepta que zona de residencia y franja de edad puedan salir a Groq como parámetros de búsqueda, pero ese envío no existe todavía y, antes de activarlo, hay que completar las comprobaciones de la [DPIA](docs/dpia.md) sobre ese proveedor, que sigue pendiente. El chatbot usará Groq para interpretar preguntas en lenguaje natural una vez verificado el flujo real. La aplicación aplicará los filtros y preparará la respuesta a partir de las actividades obtenidas.
 
 ## Configuración
 
-El piloto guarda solo el nombre de la persona titular en `config/profiles.yml`, que Git ignora. La estructura YAML admite únicamente `profiles.pilot.display_name`. El nombre debe ser un texto con contenido y la carga recorta los espacios exteriores. Los filtros de consulta se mantienen en memoria y el catálogo de actividades se gestiona por separado.
+`config/profiles.yml` es un fichero privado que Git ignora. Admite exactamente un perfil bajo `profiles`, con cualquier nombre de clave que sea un texto con contenido, y la estructura de [`config/profiles.example.yml`](config/profiles.example.yml). Solo `display_name` es obligatorio: debe ser un texto con contenido y la carga recorta los espacios exteriores. El perfil no lleva apellidos ni identificadores directos; como mucho, un nombre de pila que la persona titular decide incluir. El formato mínimo con solo `display_name` sigue siendo válido.
 
-El [perfil de ejemplo](config/profiles.example.yml) ilustra el alcance general con datos ficticios. Consulta la [política del piloto](docs/dpia.md#piloto-personal) para gestionar el acceso, corregir o retirar el nombre y completar las comprobaciones previas al uso real. La [política de búsqueda](config/search_policy.yml) recoge las fuentes iniciales, los campos requeridos y el orden de los criterios.
+El resto de campos son opcionales y se validan solo en forma y tipo. Una clave desconocida o un tipo inválido se rechazan con salida 2 y un mensaje fijo sin valores del perfil. La finalidad prevista de cada campo es la siguiente:
+
+- `city`, `home_area`, `nearby_areas` y `search_radius_km` (zona de residencia y zonas cercanas): filtrar actividades por zona.
+- `child_ages` (franja de edad): filtrar actividades por edad. Escribe una franja como `3-5` (o un entero) y no incluyas el nombre del menor ni su fecha de nacimiento.
+- `locale`, `lookahead_days`, `budget`, `interests`, `delivery` y `filters`: preferencias de selección y entrega.
+
+Hoy ese filtrado no existe: el bot solo conserva `display_name`, valida y descarta el resto, no lo escribe en registros, errores ni mensajes y no lo envía a Telegram, a Groq ni a las agendas. Esos campos no cambian la búsqueda ni el envío, que sigue fijado a los viernes. Los filtros de consulta se mantienen en memoria y el catálogo de actividades se gestiona por separado.
+
+El perfil de ejemplo usa datos ficticios. Consulta la [política del piloto](docs/dpia.md#piloto-personal) para gestionar el acceso, corregir o retirar el contenido del perfil, ver la decisión sobre Groq y completar las comprobaciones previas al uso real. La [política de búsqueda](config/search_policy.yml) recoge las fuentes iniciales, los campos requeridos y el orden de los criterios.
 
 Los secretos del bot se leen de variables de entorno. Para desarrollo local, el archivo `.env` está excluido de Git. El programa no lo carga por sí mismo: exporta sus variables en la shell antes de arrancar. El servicio local de `launchd` las carga desde un fichero fuera del repositorio con modo `600`; consulta la [guía de operación](docs/operations.md).
 
@@ -34,7 +42,7 @@ Los secretos del bot se leen de variables de entorno. Para desarrollo local, el 
 
 ## Estado
 
-Sin configuración de Telegram, la aplicación arranca en local sin conexiones de red. Con `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`, valida el perfil piloto y ejecuta el programador, que envía el resumen cada viernes y, si arranca un viernes después de la hora sin envío confirmado, envía en el arranque. El resumen cubre desde ese viernes hasta el domingo siguiente. Consulta la [hoja de ruta](docs/ROADMAP.md).
+Sin configuración de Telegram, la aplicación arranca en local sin conexiones de red. Con `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`, valida el perfil y ejecuta el programador, que envía el resumen cada viernes y, si arranca un viernes después de la hora sin envío confirmado, envía en el arranque. El resumen cubre desde ese viernes hasta el domingo siguiente. Consulta la [hoja de ruta](docs/ROADMAP.md).
 
 El repositorio incluye un despliegue local como LaunchAgent de `launchd` en `deploy/launchd/`: arranca el bot al iniciar sesión y lo reinicia tras un fallo. Las variables de arriba no cambian y los códigos de salida del bot tampoco; `run-bot.sh` añade el `78` cuando falta el fichero de entorno, no tiene modo `600` o no existe el intérprete. La [guía de operación](docs/operations.md) explica la instalación, los registros, el caso del Mac suspendido y la lista de comprobación frente a Codex. La validación con envío real y la comparación de dos viernes siguen pendientes.
 

@@ -1,4 +1,4 @@
-from dataclasses import FrozenInstanceError
+from dataclasses import FrozenInstanceError, asdict, fields
 from pathlib import Path
 from traceback import format_exception
 from typing import get_type_hints
@@ -30,6 +30,103 @@ def test_yaml_reader_maps_to_an_immutable_summary(tmp_path: Path) -> None:
     assert profile.display_name not in repr(profile)
     with pytest.raises(FrozenInstanceError):
         profile.display_name = "Otro nombre ficticio"
+
+
+AREA = "Valdebebas"
+BAND = "3-5"
+EXAMPLE_PROFILE = Path(__file__).parent.parent / "config" / "profiles.example.yml"
+
+
+def profile_document(body: str, name: str = "perfil_ficticio") -> bytes:
+    lines = "".join(f"    {line}\n" for line in body.splitlines())
+    return f"profiles:\n  {name}:\n{lines}".encode()
+
+
+def write_profile(tmp_path: Path, document: bytes) -> Path:
+    path = tmp_path / "profiles.yml"
+    path.write_bytes(document)
+    return path
+
+
+def test_reader_loads_the_documented_example_profile() -> None:
+    profile = YamlProfileReader(EXAMPLE_PROFILE).find_family_profile()
+
+    assert profile == FamilyProfileSummary(display_name="Familia de ejemplo")
+    assert "example_family_madrid" not in repr(profile)
+    assert [field.name for field in fields(profile)] == ["display_name"]
+    assert asdict(profile) == {"display_name": "Familia de ejemplo"}
+    exposed = repr(profile) + str(asdict(profile))
+    assert "Centro" not in exposed
+    assert BAND not in exposed
+
+
+def test_reader_accepts_any_single_profile_name(tmp_path: Path) -> None:
+    path = write_profile(
+        tmp_path, profile_document("display_name: Titular ficticio", name="clave_x")
+    )
+
+    profile = YamlProfileReader(path).find_family_profile()
+
+    assert profile == FamilyProfileSummary(display_name="Titular ficticio")
+    assert "clave_x" not in repr(profile)
+
+
+@pytest.mark.parametrize(
+    "ages",
+    [
+        '["3-5"]',
+        "[6]",
+        '["3-5", 6, "0-0", "3-3"]',
+        "[]",
+        '["10-12", "0-17"]',
+    ],
+)
+def test_reader_validates_child_age_bands(tmp_path: Path, ages: str) -> None:
+    path = write_profile(
+        tmp_path,
+        profile_document(f"display_name: Titular ficticio\nchild_ages: {ages}"),
+    )
+
+    profile = YamlProfileReader(path).find_family_profile()
+
+    assert profile == FamilyProfileSummary(display_name="Titular ficticio")
+
+
+@pytest.mark.parametrize(
+    "ages",
+    [
+        '["Lucía"]',
+        '["2020-05-14"]',
+        '["5-3"]',
+        '["3 - 5"]',
+        '[" 3-5"]',
+        '["3-5 "]',
+        '["3-5\\n"]',
+        "[true]",
+        "[false]",
+        '["3-"]',
+        '["-3-5"]',
+        '["3-5-7"]',
+        '["٣-٥"]',
+        '["3-٥"]',
+        "[-1]",
+        "[3.5]",
+        "[null]",
+        '[["3-5"]]',
+        '"3-5"',
+        "null",
+    ],
+)
+def test_reader_rejects_invalid_child_age_bands(tmp_path: Path, ages: str) -> None:
+    path = write_profile(
+        tmp_path,
+        profile_document(f"display_name: Titular ficticio\nchild_ages: {ages}"),
+    )
+
+    with pytest.raises(DomainError) as caught:
+        YamlProfileReader(path).find_family_profile()
+
+    assert caught.value.code == "profile.invalid_shape"
 
 
 def test_find_family_profile_returns_the_injected_reader_summary() -> None:
@@ -67,6 +164,17 @@ def test_find_family_profile_returns_the_injected_reader_summary() -> None:
         ),
         (b"profiles: [contenido-ficticio]", "invalid_shape", False),
         (b"profiles: {pilot: {}, other: {}}", "invalid_shape", False),
+        (b"profiles: {}", "invalid_shape", False),
+        (b"profiles: {1: {display_name: ficticio}}", "invalid_shape", False),
+        (b"profiles: {true: {display_name: ficticio}}", "invalid_shape", False),
+        (b"profiles: {' ': {display_name: ficticio}}", "invalid_shape", False),
+        (
+            b"profiles: {uno: {display_name: a}, dos: {display_name: b}}",
+            "invalid_shape",
+            False,
+        ),
+        (b"profiles: {pilot: {city: Valdebebas}}", "invalid_shape", False),
+        (b"profiles: {pilot: null}", "invalid_shape", False),
         (
             b"profiles: {pilot: {display_name: ficticio, extra: 1}}",
             "invalid_shape",
@@ -118,6 +226,111 @@ def test_rejects_invalid_profile(
             assert str(error.cause) not in detail
     else:
         assert error.cause is None
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "city:",
+        "city: 5",
+        "city: ' '",
+        "locale: 3",
+        "home_area: [Valdebebas]",
+        "home_area:",
+        "nearby_areas: Valdebebas",
+        "nearby_areas: [Valdebebas, 3]",
+        "nearby_areas: [' ']",
+        "interests: [1]",
+        "interests: music",
+        "child_ages: [3-5-7]",
+        "search_radius_km: -1",
+        "search_radius_km: 0",
+        "search_radius_km: true",
+        "search_radius_km: .nan",
+        "search_radius_km: .inf",
+        "search_radius_km: Valdebebas",
+        "lookahead_days: 0",
+        "lookahead_days: 1.5",
+        "lookahead_days: true",
+        "lookahead_days: -3",
+        "budget: Valdebebas",
+        "budget: {prefer_free: 1}",
+        "budget: {max_price_eur: -1}",
+        "budget: {max_price_eur: true}",
+        "budget: {max_price_eur: .nan}",
+        "budget: {max_price_eur: .inf}",
+        "delivery: [friday]",
+        "delivery: {weekly_digest_day: 5}",
+        "delivery: {urgent_registration_alerts: yes_}",
+        "delivery: {urgent_registration_alerts: 1}",
+        "filters: [1]",
+        "filters: {require_location: 1}",
+        "filters: {require_location: Valdebebas}",
+        "unknown_key: Valdebebas",
+        "budget: {unknown: 1}",
+        "delivery: {unknown: 1}",
+        "filters: {unknown: true}",
+    ],
+)
+def test_rejects_invalid_optional_field(tmp_path: Path, field: str) -> None:
+    path = write_profile(
+        tmp_path, profile_document(f"display_name: Titular ficticio\n{field}")
+    )
+
+    with pytest.raises(DomainError) as caught:
+        YamlProfileReader(path).find_family_profile()
+
+    assert caught.value.code == "profile.invalid_shape"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "display_name: Titular ficticio\nhome_area: Valdebebas\nhome_area: Otro",
+        "display_name: Titular ficticio\nbudget: {prefer_free: true, prefer_free: false}",
+        "display_name: Titular ficticio\nfilters: {require_location: true, require_location: true}",
+        "display_name: Titular ficticio\nchild_ages: ['3-5']\nchild_ages: ['3-5']",
+    ],
+)
+def test_rejects_duplicate_keys_at_any_level(tmp_path: Path, body: str) -> None:
+    path = write_profile(tmp_path, profile_document(body))
+
+    with pytest.raises(DomainError) as caught:
+        YamlProfileReader(path).find_family_profile()
+
+    assert caught.value.code == "profile.invalid_yaml"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "display_name: ' '\nhome_area: Valdebebas\nchild_ages: ['3-5']",
+        "home_area: Valdebebas\nchild_ages: ['3-5']",
+        "display_name: Titular ficticio\nhome_area: Valdebebas\nchild_ages: ['5-3']",
+        "display_name: Titular ficticio\nhome_area: Valdebebas\nunknown_key: 3-5",
+        "display_name: Titular ficticio\nhome_area: Valdebebas\nchild_ages: [Lucía]",
+        "display_name: Titular ficticio\nhome_area: 7\nchild_ages: ['3-5']",
+        "display_name: Titular ficticio\nbudget: {Valdebebas: 1}",
+        "display_name: Titular ficticio\nnearby_areas: [Valdebebas, 3]",
+    ],
+)
+def test_errors_never_expose_profile_values(tmp_path: Path, body: str) -> None:
+    path = tmp_path / "ruta-privada-ficticia.yml"
+    path.write_bytes(profile_document(body, name="clave_ficticia"))
+
+    with pytest.raises(DomainError) as caught:
+        YamlProfileReader(path).find_family_profile()
+
+    error = caught.value
+    details = (
+        str(error),
+        repr(error),
+        repr(error.args),
+        "".join(format_exception(error)),
+    )
+    for detail in details:
+        for private in (AREA, BAND, "Lucía", "clave_ficticia", path.name):
+            assert private not in detail
 
 
 def test_reader_translates_parser_overflow_without_exposing_cause(

@@ -1,3 +1,6 @@
+import math
+import re
+from collections.abc import Callable
 from pathlib import Path
 
 import yaml
@@ -17,10 +20,108 @@ class _UniqueKeySafeLoader(yaml.SafeLoader):
         return mapping
 
 
-def _only_value(mapping: object, key: str) -> object:
-    if not isinstance(mapping, dict) or set(mapping) != {key}:
-        raise domain_error(ErrorLabel.PROFILE, ErrorReason.INVALID_SHAPE)
-    return mapping[key]
+def _invalid_shape() -> Exception:
+    return domain_error(ErrorLabel.PROFILE, ErrorReason.INVALID_SHAPE)
+
+
+def _is_text(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _is_number(value: object) -> bool:
+    return type(value) in (int, float) and math.isfinite(value)
+
+
+def _is_positive_number(value: object) -> bool:
+    return _is_number(value) and value > 0
+
+
+def _is_non_negative_number(value: object) -> bool:
+    return _is_number(value) and value >= 0
+
+
+def _is_positive_integer(value: object) -> bool:
+    return type(value) is int and value > 0
+
+
+def _is_boolean(value: object) -> bool:
+    return type(value) is bool
+
+
+def _is_age_band(value: object) -> bool:
+    if type(value) is int:
+        return value >= 0
+    if not isinstance(value, str):
+        return False
+    if re.fullmatch(r"[0-9]+-[0-9]+", value) is None:
+        return False
+    lower, upper = value.split("-")
+    return int(lower) <= int(upper)
+
+
+def _list_of(item_is_valid: Callable[[object], bool]) -> Callable[[object], bool]:
+    def is_valid(value: object) -> bool:
+        return isinstance(value, list) and all(item_is_valid(item) for item in value)
+
+    return is_valid
+
+
+# Único esquema de claves admitidas: coincide con config/profiles.example.yml.
+# Cada clave lleva un validador de forma o un submapa con su propio esquema.
+_Schema = dict[str, "Callable[[object], bool] | _Schema"]
+
+_PROFILE_SCHEMA: _Schema = {
+    "display_name": _is_text,
+    "locale": _is_text,
+    "city": _is_text,
+    "home_area": _is_text,
+    "nearby_areas": _list_of(_is_text),
+    "child_ages": _list_of(_is_age_band),
+    "search_radius_km": _is_positive_number,
+    "lookahead_days": _is_positive_integer,
+    "budget": {
+        "prefer_free": _is_boolean,
+        "max_price_eur": _is_non_negative_number,
+    },
+    "interests": _list_of(_is_text),
+    "delivery": {
+        "weekly_digest_day": _is_text,
+        "urgent_registration_alerts": _is_boolean,
+    },
+    "filters": {
+        "require_reliable_age_match": _is_boolean,
+        "require_future_date": _is_boolean,
+        "require_location": _is_boolean,
+        "require_official_or_verifiable_link": _is_boolean,
+        "exclude_seen_events": _is_boolean,
+        "include_commercial_fallback": _is_boolean,
+    },
+}
+
+
+def _conforms(value: object, schema: _Schema) -> bool:
+    if not isinstance(value, dict) or not set(value) <= set(schema):
+        return False
+    for key, item in value.items():
+        rule = schema[key]
+        if isinstance(rule, dict):
+            if not _conforms(item, rule):
+                return False
+        elif not rule(item):
+            return False
+    return True
+
+
+def _single_profile(configuration: object) -> dict:
+    if not isinstance(configuration, dict) or set(configuration) != {"profiles"}:
+        raise _invalid_shape()
+    profiles = configuration["profiles"]
+    if not isinstance(profiles, dict) or len(profiles) != 1:
+        raise _invalid_shape()
+    (name, profile), *_ = profiles.items()
+    if not _is_text(name) or not isinstance(profile, dict):
+        raise _invalid_shape()
+    return profile
 
 
 class YamlProfileReader:
@@ -54,7 +155,10 @@ class YamlProfileReader:
                 ErrorLabel.PROFILE, ErrorReason.INVALID_YAML, cause=cause
             ) from None
 
-        profiles = _only_value(profile_configuration, "profiles")
-        pilot = _only_value(profiles, "pilot")
-        profile = FamilyProfile(display_name=_only_value(pilot, "display_name"))
-        return FamilyProfileSummary(display_name=profile.display_name)
+        profile = _single_profile(profile_configuration)
+        if "display_name" not in profile:
+            raise _invalid_shape()
+        display_name = FamilyProfile(display_name=profile["display_name"]).display_name
+        if not _conforms(profile, _PROFILE_SCHEMA):
+            raise _invalid_shape()
+        return FamilyProfileSummary(display_name=display_name)

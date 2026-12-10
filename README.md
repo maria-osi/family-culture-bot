@@ -5,7 +5,7 @@ Bot de Telegram para encontrar actividades culturales infantiles por zona, edad,
 ## Funcionamiento previsto
 
 1. El primer adaptador consulta la agenda cultural del Ayuntamiento de Madrid. La cobertura podrá ampliarse con fuentes verificables de bibliotecas, centros culturales y museos.
-2. Python filtrará y ordenará las actividades con la política de búsqueda y los filtros de la consulta cuando proceda. Las fichas mostrarán fecha, lugar, edad, precio y enlace a la fuente, junto con los detalles de inscripción disponibles.
+2. Python filtra, deduplica y ordena las fichas municipales según los criterios disponibles. El resumen mostrará fecha, lugar, edad, precio, enlace a la fuente y detalles de inscripción cuando consten.
 3. Telegram entregará el resumen semanal mediante plantillas. El piloto descarta los datos de entrega tras cada operación.
 4. La prueba inicial de Groq usará ejemplos sintéticos. El chatbot usará Groq para interpretar preguntas en lenguaje natural una vez verificado el flujo real. La aplicación aplicará los filtros y preparará la respuesta a partir de las actividades obtenidas.
 
@@ -19,9 +19,15 @@ Los secretos del bot se configurarán mediante variables de entorno. Para desarr
 
 ## Estado
 
-La aplicación arranca en local sin conexiones de red, carga el perfil piloto bajo demanda y valida los modelos de filtros y actividades. La siguiente entrega aplicará la política de selección a las actividades según la [hoja de ruta](docs/ROADMAP.md).
+La aplicación arranca en local sin conexiones de red y carga el perfil piloto bajo demanda. La siguiente entrega incorporará el resumen semanal en Telegram. Consulta la [hoja de ruta](docs/ROADMAP.md).
 
 La aplicación consulta la agenda municipal bajo demanda mediante el caso de uso `find_cultural_activities(MadridActivitySource())`. Cada ficha normalizada conserva la procedencia y el enlace municipal. Los datos proceden del [recurso JSON del Ayuntamiento de Madrid](https://datos.madrid.es/dataset/206974-0-agenda-eventos-culturales-100/resource/206974-0-agenda-eventos-culturales-100-json), publicado bajo licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+La llamada admite filtros opcionales, por ejemplo `find_cultural_activities(MadridActivitySource(), ActivitySearchFilters(areas=("Hortaleza",), prefer_free=True))`. Por defecto, la selección usa la fecha local de Madrid para excluir actividades caducadas. `reference_date` permite fijar esa fecha en las pruebas.
+
+El resultado indica con `agenda_was_empty` si la agenda estaba vacía. El valor es `True` cuando la fuente devuelve cero fichas y cero descartes de normalización. Si la agenda contiene fichas válidas pero ninguna coincide con la búsqueda, el valor es `False` aunque el contador de descartes sea cero.
+
+La agenda confirma el distrito, la fecha, la hora cuando consta y la gratuidad. El filtro de edad exige al menos un límite de edad compatible. El filtro de presupuesto exige un precio verificable o gratuidad confirmada. La agenda municipal actual deja sin confirmar la edad recomendada y el importe de las actividades de pago.
 
 ## Instalación y arranque local
 

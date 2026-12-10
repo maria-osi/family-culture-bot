@@ -34,7 +34,9 @@ def test_normalizes_madrid_activities() -> None:
     ]
     payload = json.dumps({"@graph": entries}).encode()
 
-    result = find_cultural_activities(MadridActivitySource(lambda: payload))
+    result = find_cultural_activities(
+        MadridActivitySource(lambda: payload), reference_date=date(2026, 12, 19)
+    )
 
     assert result == ActivitySearchResult(
         activities=(
@@ -55,7 +57,9 @@ def test_normalizes_madrid_activities() -> None:
 def test_accepts_empty_madrid_agenda() -> None:
     result = find_cultural_activities(MadridActivitySource(lambda: b'{"@graph": []}'))
 
-    assert result == ActivitySearchResult(activities=(), rejected_count=0)
+    assert result == ActivitySearchResult(
+        activities=(), rejected_count=0, agenda_was_empty=True
+    )
 
 
 @pytest.mark.parametrize(

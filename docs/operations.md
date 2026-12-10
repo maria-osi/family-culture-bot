@@ -113,7 +113,7 @@ La hace la persona titular, no ningún agente, con el token y el chat reales.
 2. Crea el fichero de entorno (modo `600`) e instala con `install.sh`.
 3. Comprueba con `launchctl print` que el servicio está cargado. Cierra sesión e inicia otra vez: el bot arranca solo.
 4. Termina el proceso a la fuerza con `kill -9 <pid>` (el pid sale de `launchctl print`). `launchd` lo reinicia en menos de un minuto. Comprueba el reinicio con `launchctl print` (nuevo pid) y el registro.
-5. Fuerza el envío: un viernes después de `WEEKLY_SEND_TIME` sin envío confirmado y con el registro de envíos vacío, o fija `WEEKLY_SEND_TIME` en una hora ya pasada ese viernes. Debe llegar al chat autorizado un resumen con fecha, lugar, precio, la edad «sin detectar» y el enlace como la palabra «Más información» con hipervínculo, sin la URL a la vista.
+5. Fuerza el envío: un viernes después de `WEEKLY_SEND_TIME` sin envío confirmado y con el registro de envíos vacío, o fija `WEEKLY_SEND_TIME` en una hora ya pasada ese viernes. Debe llegar al chat autorizado un resumen con fecha, lugar, precio, la edad (detectada del texto de la ficha o «sin detectar») y el enlace como la palabra «Más información» con hipervínculo, sin la URL a la vista.
 6. Ejecuta `deploy/launchd/check-secrets.sh`. Busca el token y el chat del fichero de entorno en el repositorio y en los registros, imprime solo rutas y resume; sale con 1 si hay coincidencias, con 2 si falla la búsqueda y con 78 si el fichero de entorno falta o no tiene modo `600`. Una coincidencia por un chat numérico corto puede ser un falso positivo: revisa los ficheros que nombra.
 
 ## Lista de comprobación del primer resumen frente a Codex
@@ -122,7 +122,7 @@ Compara el primer resumen real con el de la tarea de Codex del mismo periodo, se
 
 - [ ] **Misma ventana y mismos filtros:** fechas de inicio y fin, zonas, edad, tipos de actividad y presupuesto. La ventana del bot es del viernes al domingo siguiente (3 días inclusivos, por fecha de celebración); la de la tarea de Codex puede diferir.
 - [ ] **Cobertura:** zonas y fuentes comprobadas, pendientes o incompletas, y actividades presentes en ambos o solo en uno.
-- [ ] **Adecuación:** precio compatible con el perfil (la edad del bot sale siempre «sin detectar» y no se infiere; la de Codex puede aparecer), fecha, hora y lugar correctos, sin actividades caducadas.
+- [ ] **Adecuación:** precio compatible con el perfil (la edad del bot sale solo si el título o la descripción la dicen, y si no «sin detectar»; la de Codex puede aparecer), fecha, hora y lugar correctos, sin actividades caducadas.
 - [ ] **Enlaces:** el enlace es la palabra «Más información» con hipervínculo, no la URL, y cada uno abre la ficha municipal o la agenda que respalda la actividad.
 - [ ] **Campos «sin confirmar»:** los datos que la fuente no verifica aparecen marcados y no inventados.
 - [ ] **Duplicados:** sin fichas repetidas ni ya enviadas antes.

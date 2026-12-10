@@ -39,7 +39,7 @@ def test_digest_shows_all_fields() -> None:
     assert "10:30" in digest.text
     assert "Centro cultural de ejemplo" in digest.text
     assert "4,50" in digest.text
-    assert "sin detectar" in digest.text
+    assert "de 6 a 10 años" in digest.text
     assert "Más información" in digest.text
     assert "https://www.madrid.es/taller-ficticio" not in digest.text
     assert UNCONFIRMED not in digest.text
@@ -101,24 +101,34 @@ def test_digest_formats_activity_with_bold_title_symbols_and_link() -> None:
     assert second.split("\n")[0] == "Otro taller"
 
 
-def test_age_is_always_undetected() -> None:
-    cases = (
-        ACTIVITY,
-        replace(ACTIVITY, min_age_years=3, max_age_years=12),
-        replace(ACTIVITY, min_age_years=None, max_age_years=None),
-        replace(
-            ACTIVITY,
-            title="Taller para 5 a 8 años",
-            source_url="https://x.es/ninos-de-7-anos",
-        ),
-    )
-    for activity in cases:
-        digest = compose_weekly_digest(WeeklyDigestKind.ACTIVITIES, (activity,), FRIDAY)
+def _age_line(activity: CulturalActivitySummary) -> str:
+    digest = compose_weekly_digest(WeeklyDigestKind.ACTIVITIES, (activity,), FRIDAY)
+    return next(line for line in digest.text.split("\n") if line.startswith("👶"))
 
-        age_lines = [line for line in digest.text.split("\n") if line.startswith("👶")]
-        assert age_lines == ["👶 sin detectar"]
-        assert "años" not in digest.text.replace(activity.title, "")
-        assert "6 a 10" not in digest.text
+
+def test_age_line_shows_detected_age() -> None:
+    bare = replace(ACTIVITY, min_age_years=None, max_age_years=None)
+    cases = (
+        (ACTIVITY, "👶 de 6 a 10 años"),
+        (replace(bare, min_age_years=3), "👶 a partir de 3 años"),
+        (replace(bare, max_age_years=5), "👶 hasta 5 años"),
+        (replace(bare, min_age_years=4, max_age_years=4), "👶 4 años"),
+        (replace(bare, min_age_years=1, max_age_years=1), "👶 1 año"),
+    )
+    for activity, expected in cases:
+        assert _age_line(activity) == expected
+
+
+def test_age_line_is_undetected_without_age_and_ignores_title_and_url() -> None:
+    activity = replace(
+        ACTIVITY,
+        min_age_years=None,
+        max_age_years=None,
+        title="Taller para 5 a 8 años",
+        source_url="https://x.es/ninos-de-7-anos",
+    )
+
+    assert _age_line(activity) == "👶 sin detectar"
 
 
 def test_source_is_link_span_without_visible_url() -> None:
@@ -145,7 +155,7 @@ def test_unlinkable_urls_omit_only_the_link_line() -> None:
         assert "🔗" not in digest.text
         assert "Más información" not in digest.text
         assert all(span.url is None for span in digest.message.spans)
-        assert "Taller ficticio" in digest.text and "👶 sin detectar" in digest.text
+        assert "Taller ficticio" in digest.text and "👶 de 6 a 10 años" in digest.text
     ok = compose_weekly_digest(
         WeeklyDigestKind.ACTIVITIES, (replace(ACTIVITY, source_url=boundary),), FRIDAY
     )

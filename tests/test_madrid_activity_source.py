@@ -113,3 +113,37 @@ def test_keeps_date_range_and_search_excludes_started_series() -> None:
     assert kept.activities[0].start_date == date(2026, 7, 7)
     assert kept.activities[0].end_date == date(2027, 1, 20)
     assert searched.activities == ()
+
+
+def _event(**fields: object) -> dict[str, object]:
+    return {
+        "title": "Taller ficticio",
+        "dtstart": "2026-12-19 00:00:00",
+        "event-location": "Centro cultural de ejemplo",
+        "address": {
+            "district": {"@id": "https://datos.madrid.es/territorio/Distrito/Centro"}
+        },
+        "link": "https://www.madrid.es/ninos-de-9-anos",
+        **fields,
+    }
+
+
+def _find(event: dict[str, object]) -> CulturalActivitySummary:
+    payload = json.dumps({"@graph": [event]}).encode()
+    result = find_cultural_activities(
+        MadridActivitySource(lambda: payload), reference_date=date(2026, 12, 19)
+    )
+    return result.activities[0]
+
+
+def test_detects_age_from_description() -> None:
+    summary = _find(_event(description="<p>Para niños de 3 a 5 años.</p>"))
+
+    assert (summary.min_age_years, summary.max_age_years) == (3, 5)
+
+
+def test_age_stays_undetected_without_text_or_with_ambiguous_text() -> None:
+    for description in (None, 7, "Actividad familiar", "3 años de historia"):
+        summary = _find(_event(description=description))
+
+        assert (summary.min_age_years, summary.max_age_years) == (None, None)

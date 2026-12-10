@@ -5,7 +5,7 @@ Bot de Telegram para encontrar actividades culturales infantiles por zona, edad,
 ## Funcionamiento previsto
 
 1. El primer adaptador consulta la agenda cultural del Ayuntamiento de Madrid. La cobertura podrá ampliarse con fuentes verificables de bibliotecas, centros culturales y museos.
-2. Python filtra, deduplica y ordena las fichas municipales según los criterios disponibles. El resumen muestra fecha, lugar, precio, edad y un enlace a la fuente como la palabra «Más información» con hipervínculo, y detalles de inscripción cuando consten. La edad sale siempre como «sin detectar», aunque la ficha la traiga, porque el bot no la infiere. Telegram recibe el mensaje con formato HTML (negrita y enlace) que genera el adaptador de salida.
+2. Python filtra, deduplica y ordena las fichas municipales según los criterios disponibles. El resumen muestra fecha, lugar, precio, edad y un enlace a la fuente como la palabra «Más información» con hipervínculo, y detalles de inscripción cuando consten. La edad se detecta leyendo solo el título y la descripción de la ficha (nunca la URL) y se muestra como «a partir de N años», «de N a M años», «hasta N años» o «N años»; si el texto no la dice, es ambigua («3 años de historia») o se contradice, sale «sin detectar». Telegram recibe el mensaje con formato HTML (negrita y enlace) que genera el adaptador de salida.
 3. Telegram entrega el resumen semanal compuesto con plantillas. El bot no guarda el chat en el registro y conserva solo el registro local de envíos descrito en la configuración.
 4. La prueba inicial de Groq usará ejemplos sintéticos. La persona titular acepta que zona de residencia y franja de edad puedan salir a Groq como parámetros de búsqueda, pero ese envío no existe todavía y, antes de activarlo, hay que completar las comprobaciones de la [DPIA](docs/dpia.md) sobre ese proveedor, que sigue pendiente. El chatbot usará Groq para interpretar preguntas en lenguaje natural una vez verificado el flujo real. La aplicación aplicará los filtros y preparará la respuesta a partir de las actividades obtenidas.
 
@@ -53,7 +53,7 @@ La llamada admite filtros opcionales, por ejemplo `find_cultural_activities(Madr
 
 El resultado indica con `agenda_was_empty` si la agenda estaba vacía. El valor es `True` cuando la fuente devuelve cero fichas y cero descartes de normalización. Si la agenda contiene fichas válidas pero ninguna coincide con la búsqueda, el valor es `False` aunque el contador de descartes sea cero.
 
-La agenda confirma el distrito, la fecha, la hora cuando consta y la gratuidad. El filtro de edad exige al menos un límite de edad compatible. El filtro de presupuesto exige un precio verificable o gratuidad confirmada. La agenda municipal actual deja sin confirmar la edad recomendada y el importe de las actividades de pago. En el resumen, la edad sale «sin detectar» porque el bot no la infiere, aunque la ficha la traiga.
+La agenda confirma el distrito, la fecha, la hora cuando consta y la gratuidad. El filtro de edad exige al menos un límite de edad compatible. El filtro de presupuesto exige un precio verificable o gratuidad confirmada. La agenda municipal actual deja sin confirmar la edad recomendada y el importe de las actividades de pago. En el resumen, la edad se detecta del texto de la ficha cuando lo dice y, si no, sale «sin detectar».
 
 ## Instalación y arranque local
 

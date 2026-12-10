@@ -15,11 +15,12 @@ Bot de Telegram para encontrar actividades culturales infantiles por zona, edad,
 
 El resto de campos son opcionales y se validan solo en forma y tipo. Una clave desconocida o un tipo inválido se rechazan con salida 2 y un mensaje fijo sin valores del perfil. La finalidad prevista de cada campo es la siguiente:
 
-- `city`, `home_area`, `nearby_areas` y `search_radius_km` (zona de residencia y zonas cercanas): filtrar actividades por zona.
+- `home_area` y `nearby_areas` (zona de residencia y zonas cercanas): ordenar el resumen por cercanía. Deben ser distritos, porque la agenda municipal solo entrega el distrito de cada ficha y la comparación es por nombre (sin distinguir mayúsculas ni espacios sobrantes), como en el perfil de ejemplo (`Centro`, `Retiro`, `Arganzuela`). Una zona que no sea un distrito no coincide con ninguna ficha.
+- `city` y `search_radius_km`: filtrar actividades por zona. Hoy no tienen efecto.
 - `child_ages` (franja de edad): filtrar actividades por edad. Escribe una franja como `3-5` (o un entero) y no incluyas el nombre del menor ni su fecha de nacimiento.
 - `locale`, `lookahead_days`, `budget`, `interests`, `delivery` y `filters`: preferencias de selección y entrega.
 
-Hoy ese filtrado no existe: el bot solo conserva `display_name`, valida y descarta el resto, no lo escribe en registros, errores ni mensajes y no lo envía a Telegram, a Groq ni a las agendas. Esos campos no cambian la búsqueda ni el envío, que sigue fijado a los viernes. Los filtros de consulta se mantienen en memoria y el catálogo de actividades se gestiona por separado.
+Hoy el bot usa `display_name`, `home_area` y `nearby_areas`; valida y descarta el resto. El resumen ordena las fichas en tres niveles: primero las del distrito de residencia, después las de los distritos cercanos y al final el resto, que conserva el orden de relevancia previo. Si una zona figura en ambas listas, cuenta como residencia. Una ficha sin distrito reconocible va al último nivel; un perfil sin zonas deja el orden como estaba. La ordenación no excluye fichas: si el límite de 4096 caracteres obliga a cortar, queda fuera lo del final del orden, es decir, lo más lejano. La zona se usa solo en local y en memoria: no se escribe en registros, errores, mensajes ni ficheros y no se envía a Telegram, a Groq ni a las agendas. Los campos descartados no cambian la búsqueda ni el envío, que sigue fijado a los viernes. Los filtros de consulta se mantienen en memoria y el catálogo de actividades se gestiona por separado.
 
 El perfil de ejemplo usa datos ficticios. Consulta la [política del piloto](docs/dpia.md#piloto-personal) para gestionar el acceso, corregir o retirar el contenido del perfil, ver la decisión sobre Groq y completar las comprobaciones previas al uso real. La [política de búsqueda](config/search_policy.yml) recoge las fuentes iniciales, los campos requeridos y el orden de los criterios.
 

@@ -9,7 +9,7 @@ El modelo de amenazas describe los componentes y las mitigaciones previstos para
 
 | Activo | Ubicación actual o prevista | Por qué importa |
 | --- | --- | --- |
-| Perfil de la única persona adulta del piloto: nombre para mostrar y, de forma opcional, zona de residencia, franja de edad de un menor y preferencias | Archivo privado `config/profiles.yml`, excluido de Git. El bot conserva solo el nombre y descarta el resto tras validarlo | Distingue el perfil local. Zona y franja de edad son datos de un menor y de su domicilio aproximado: no se escriben en registros, errores ni mensajes. |
+| Perfil de la única persona adulta del piloto: nombre para mostrar y, de forma opcional, zona de residencia, franja de edad de un menor y preferencias | Archivo privado `config/profiles.yml`, excluido de Git. El bot conserva el nombre y, solo en memoria, la zona de residencia y las cercanas para ordenar el resumen; descarta el resto tras validarlo | Distingue el perfil local. Zona y franja de edad son datos de un menor y de su domicilio aproximado: no se escriben en registros, errores ni mensajes ni salen a terceros. |
 | Datos técnicos de Telegram | En tránsito y en memoria durante la operación del bot | Permiten verificar el chat privado y entregar la respuesta. |
 | Token de Telegram y claves de Groq | Variables de entorno fuera de Git, cargadas desde el fichero de entorno del servicio. El token viaja en la ruta de la petición a Telegram. | Permiten operar servicios externos y consumir sus cuotas. |
 | Registro local de envíos | Fichero SQLite con permisos de propietario, ubicado por `DELIVERY_LOG_PATH` y fuera de Git | Evita repetir envíos. Su pérdida o manipulación provoca duplicados u omisiones. Contiene fechas de viernes y huellas de fichas. |

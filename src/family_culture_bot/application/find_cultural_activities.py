@@ -18,6 +18,8 @@ class ActivitySearchFilters:
     age_years: int | None = None
     max_budget_eur: Decimal | None = None
     prefer_free: bool | None = None
+    home_area: str | None = None
+    nearby_areas: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -102,6 +104,8 @@ def find_cultural_activities(
         age_years=filters.age_years,
         max_budget_eur=filters.max_budget_eur,
         prefer_free=filters.prefer_free,
+        home_area=filters.home_area,
+        nearby_areas=filters.nearby_areas,
     )
     if reference_date is None:
         reference_date = datetime.now(ZoneInfo("Europe/Madrid")).date()

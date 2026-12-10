@@ -194,3 +194,42 @@ def test_only_dates_inside_window_are_kept() -> None:
     assert [(a.source_url, a.start_date) for a in result.activities] == [
         (link, date(2026, 12, 12))
     ]
+
+
+def test_search_filters_carry_home_and_nearby_areas_to_the_ordering() -> None:
+    far = replace(ACTIVITY, title="Lejos", area="Otra", source_url="https://x.es/a")
+    near = replace(ACTIVITY, title="Cerca", area="Retiro", source_url="https://x.es/b")
+    home = replace(ACTIVITY, title="Casa", area="Centro", source_url="https://x.es/c")
+    agenda = Agenda(ActivitySearchResult((far, near, home), 0))
+
+    result = find_cultural_activities(
+        agenda,
+        ActivitySearchFilters(
+            start_date=REFERENCE_DAY,
+            end_date=NEXT_DAY,
+            home_area="centro ",
+            nearby_areas=("RETIRO",),
+        ),
+        reference_date=REFERENCE_DAY,
+    )
+
+    assert [a.title for a in result.activities] == ["Casa", "Cerca", "Lejos"]
+
+
+def test_search_filters_hide_areas_from_repr() -> None:
+    filters = ActivitySearchFilters(home_area="Zona Uno", nearby_areas=("Zona Dos",))
+
+    assert "Zona" not in repr(filters)
+
+
+def test_proximity_areas_do_not_exclude_activities() -> None:
+    other = replace(ACTIVITY, area="Otra", source_url="https://x.es/o")
+    agenda = Agenda(ActivitySearchResult((other,), 0))
+
+    result = find_cultural_activities(
+        agenda,
+        ActivitySearchFilters(home_area="Centro", nearby_areas=("Retiro",)),
+        reference_date=REFERENCE_DAY,
+    )
+
+    assert len(result.activities) == 1

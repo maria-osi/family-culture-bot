@@ -348,3 +348,131 @@ def test_ongoing_activity_is_not_expired_without_window() -> None:
     )
 
     assert selected == (ongoing,)
+
+
+HOME = "Distrito Uno"
+NEARBY = ("Distrito Dos", "Distrito Tres")
+
+
+def _in_area(title: str, area: str, **fields: object) -> CulturalActivity:
+    return replace(ACTIVITY, title=title, area=area, **fields)
+
+
+def _titles(activities: tuple[CulturalActivity, ...]) -> list[str]:
+    return [activity.title for activity in activities]
+
+
+def test_orders_activities_by_area_proximity_levels() -> None:
+    far = _in_area("Lejos", "Distrito Cinco")
+    nearby = _in_area("Cerca", " DISTRITO  tres ")
+    home = _in_area("Casa", " distrito uno ")
+    filters = SearchFilters(home_area=HOME, nearby_areas=NEARBY)
+
+    for ordering in ((far, nearby, home), (home, nearby, far), (nearby, far, home)):
+        selected = select_cultural_activities(
+            ordering, filters, reference_date=REFERENCE_DAY
+        )
+
+        assert _titles(selected) == ["Casa", "Cerca", "Lejos"]
+
+
+def test_keeps_relevance_order_within_each_proximity_level() -> None:
+    def pair(area: str) -> tuple[CulturalActivity, CulturalActivity]:
+        return (
+            _in_area(f"{area} cara", area, price_eur=Decimal(9)),
+            _in_area(f"{area} barata", area, price_eur=Decimal(1)),
+        )
+
+    home_pair, nearby_pair, far_pair = (
+        pair(HOME),
+        pair(NEARBY[0]),
+        pair("Distrito Cinco"),
+    )
+    filters = SearchFilters(home_area=HOME, nearby_areas=NEARBY)
+    without_zones = SearchFilters()
+
+    for ordering in (
+        (*far_pair, *nearby_pair, *home_pair),
+        (*reversed(home_pair), *reversed(far_pair), *reversed(nearby_pair)),
+    ):
+        selected = select_cultural_activities(
+            ordering, filters, reference_date=REFERENCE_DAY
+        )
+        for level in (home_pair, nearby_pair, far_pair):
+            baseline = select_cultural_activities(
+                level, without_zones, reference_date=REFERENCE_DAY
+            )
+            assert [a for a in selected if a in level] == list(baseline)
+        assert _titles(selected) == [
+            "Distrito Uno barata",
+            "Distrito Uno cara",
+            "Distrito Dos barata",
+            "Distrito Dos cara",
+            "Distrito Cinco barata",
+            "Distrito Cinco cara",
+        ]
+
+
+def test_unmatched_area_goes_last_without_dropping_activity() -> None:
+    unmatched = _in_area("Sin coincidencia", "Distrito Lejano", price_eur=Decimal(0))
+    nearby = _in_area("Cerca", NEARBY[0], price_eur=Decimal(9))
+    home = _in_area("Casa", HOME, price_eur=Decimal(9))
+    filters = SearchFilters(home_area=HOME, nearby_areas=NEARBY)
+
+    selected = select_cultural_activities(
+        (unmatched, nearby, home), filters, reference_date=REFERENCE_DAY
+    )
+
+    assert _titles(selected) == ["Casa", "Cerca", "Sin coincidencia"]
+
+
+def test_without_profile_areas_order_is_unchanged() -> None:
+    activities = (
+        _in_area("Cara", HOME, price_eur=Decimal(9)),
+        _in_area("Barata", "Distrito Cinco", price_eur=Decimal(1)),
+        _in_area("Gratis", NEARBY[0], price_eur=Decimal(0)),
+    )
+
+    selected = select_cultural_activities(
+        activities, SearchFilters(), reference_date=REFERENCE_DAY
+    )
+    explicit_empty = select_cultural_activities(
+        activities,
+        SearchFilters(home_area=None, nearby_areas=()),
+        reference_date=REFERENCE_DAY,
+    )
+
+    assert _titles(selected) == ["Gratis", "Barata", "Cara"]
+    assert explicit_empty == selected
+
+
+def test_area_in_home_and_nearby_counts_as_home() -> None:
+    nearby_only = _in_area("Cerca", NEARBY[1], price_eur=Decimal(0))
+    repeated = _in_area("Repetida", HOME, price_eur=Decimal(9))
+    filters = SearchFilters(home_area=HOME, nearby_areas=(NEARBY[1], HOME.upper()))
+
+    selected = select_cultural_activities(
+        (nearby_only, repeated), filters, reference_date=REFERENCE_DAY
+    )
+
+    assert _titles(selected) == ["Repetida", "Cerca"]
+
+
+def test_uses_only_the_level_that_exists_in_the_profile() -> None:
+    home = _in_area("Casa", HOME, price_eur=Decimal(9))
+    nearby = _in_area("Cerca", NEARBY[0], price_eur=Decimal(5))
+    far = _in_area("Lejos", "Distrito Cinco", price_eur=Decimal(0))
+
+    only_home = select_cultural_activities(
+        (far, nearby, home),
+        SearchFilters(home_area=HOME),
+        reference_date=REFERENCE_DAY,
+    )
+    only_nearby = select_cultural_activities(
+        (far, home, nearby),
+        SearchFilters(nearby_areas=NEARBY),
+        reference_date=REFERENCE_DAY,
+    )
+
+    assert _titles(only_home) == ["Casa", "Lejos", "Cerca"]
+    assert _titles(only_nearby) == ["Cerca", "Lejos", "Casa"]

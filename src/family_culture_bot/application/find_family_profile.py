@@ -5,6 +5,8 @@ from typing import Protocol
 @dataclass(frozen=True, slots=True)
 class FamilyProfileSummary:
     display_name: str = field(repr=False)
+    home_area: str | None = field(default=None, repr=False)
+    nearby_areas: tuple[str, ...] = field(default=(), repr=False)
 
 
 class ProfileReader(Protocol):

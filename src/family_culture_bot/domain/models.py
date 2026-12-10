@@ -77,6 +77,8 @@ class SearchFilters:
     max_budget_eur: Decimal | None = None
     prefer_free: bool | None = None
     interests: tuple[str, ...] = ()
+    home_area: str | None = field(default=None, repr=False)
+    nearby_areas: tuple[str, ...] = field(default=(), repr=False)
 
     def __post_init__(self) -> None:
         if not _valid_date_range(self.start_date, self.end_date):
@@ -93,6 +95,10 @@ class SearchFilters:
             raise domain_error(ErrorLabel.FILTERS_AREAS, ErrorReason.INVALID)
         if not _valid_terms(self.interests):
             raise domain_error(ErrorLabel.FILTERS_INTERESTS, ErrorReason.INVALID)
+        if (self.home_area is not None and not _has_text(self.home_area)) or (
+            not _valid_terms(self.nearby_areas)
+        ):
+            raise domain_error(ErrorLabel.FILTERS_PROXIMITY, ErrorReason.INVALID)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

@@ -108,7 +108,21 @@ def _representative_order(activity: CulturalActivity) -> tuple:
     return -_completeness(activity), _public_order(activity)
 
 
-def _relevance_order(activity: CulturalActivity, filters: SearchFilters) -> tuple:
+def _proximity_level(
+    activity: CulturalActivity, home_area: str | None, nearby_areas: frozenset[str]
+) -> int:
+    area = _normalized_text(activity.area)
+    if home_area is not None and area == home_area:
+        return 0
+    return 1 if area in nearby_areas else 2
+
+
+def _relevance_order(
+    activity: CulturalActivity,
+    filters: SearchFilters,
+    home_area: str | None,
+    nearby_areas: frozenset[str],
+) -> tuple:
     age_limits = 0
     if filters.age_years is not None:
         age_limits = sum(
@@ -118,6 +132,7 @@ def _relevance_order(activity: CulturalActivity, filters: SearchFilters) -> tupl
     price = _effective_price(activity)
     # Todas las fichas comparten el nivel de confianza de la agenda municipal.
     return (
+        _proximity_level(activity, home_area, nearby_areas),
         -age_limits,
         filters.prefer_free is True and price != 0,
         price is None,
@@ -146,9 +161,15 @@ def select_cultural_activities(
         ):
             representatives[session] = activity
 
+    home_area = (
+        _normalized_text(filters.home_area) if filters.home_area is not None else None
+    )
+    nearby_areas = frozenset(_normalized_text(area) for area in filters.nearby_areas)
     return tuple(
         sorted(
             representatives.values(),
-            key=lambda activity: _relevance_order(activity, filters),
+            key=lambda activity: _relevance_order(
+                activity, filters, home_area, nearby_areas
+            ),
         )
     )

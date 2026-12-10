@@ -79,7 +79,9 @@ def send_weekly_recommendations(
     except ActivitySourceError:
         kind = WeeklyDigestKind.SOURCE_FAILURE
         activities = ()
+        partial_failure = False
     else:
+        partial_failure = result.failed_source_count > 0
         delivered = log.find_delivered_fingerprints()
         activities = tuple(
             activity
@@ -96,7 +98,9 @@ def send_weekly_recommendations(
         else:
             kind = WeeklyDigestKind.NO_MATCHES
 
-    digest = compose_weekly_digest(kind, activities, delivery_date)
+    digest = compose_weekly_digest(
+        kind, activities, delivery_date, partial_failure=partial_failure
+    )
     sender.send_message(digest.message)
     log.record_confirmed_delivery(
         delivery_date,

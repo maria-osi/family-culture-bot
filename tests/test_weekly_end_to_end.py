@@ -48,6 +48,11 @@ ACTIVITY = CulturalActivitySummary(
 )
 
 
+class EmptySource:
+    def find_cultural_activities(self) -> ActivitySearchResult:
+        return ActivitySearchResult((), 0, agenda_was_empty=True)
+
+
 class Source:
     def find_cultural_activities(self) -> ActivitySearchResult:
         return ActivitySearchResult((ACTIVITY,), 0)
@@ -264,6 +269,7 @@ def test_main_runs_the_real_wiring_end_to_end(
         lambda reader: SimpleNamespace(home_area=None, nearby_areas=()),
     )
     monkeypatch.setattr(root, "MadridActivitySource", Source)
+    monkeypatch.setattr(root, "madrid_libraries_source", EmptySource)
     monkeypatch.setattr(root, "TelegramMessageSender", sender)
     monkeypatch.setattr(root, "run_weekly_schedule", schedule)
 
@@ -347,6 +353,7 @@ def run_main_with_profile(
         )
 
     monkeypatch.setattr(root, "MadridActivitySource", AreasSource)
+    monkeypatch.setattr(root, "madrid_libraries_source", EmptySource)
     monkeypatch.setattr(root, "TelegramMessageSender", sender)
     monkeypatch.setattr(root, "run_weekly_schedule", schedule)
     code = root.main(

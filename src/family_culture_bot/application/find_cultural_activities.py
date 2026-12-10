@@ -43,6 +43,7 @@ class ActivitySearchResult:
     activities: tuple[CulturalActivitySummary, ...]
     rejected_count: int
     agenda_was_empty: bool = field(default=False, kw_only=True)
+    failed_source_count: int = field(default=0, kw_only=True)
 
 
 class ActivitySourceError(RuntimeError):
@@ -121,4 +122,5 @@ def find_cultural_activities(
         activities=tuple(_to_activity_summary(activity) for activity in selected),
         rejected_count=agenda.rejected_count,
         agenda_was_empty=agenda_was_empty,
+        failed_source_count=agenda.failed_source_count,
     )

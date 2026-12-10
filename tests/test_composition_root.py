@@ -34,6 +34,10 @@ class Recorder:
             def __init__(self) -> None:
                 recorder.built.append("source")
 
+        class FakeLibrariesSource:
+            def __init__(self) -> None:
+                recorder.built.append("libraries")
+
         class FakeSender:
             def __init__(self, token, chat_id, *, sleep) -> None:
                 recorder.built.append("sender")
@@ -61,6 +65,7 @@ class Recorder:
             lambda reader: SimpleNamespace(home_area=None, nearby_areas=()),
         )
         monkeypatch.setattr(root, "MadridActivitySource", FakeSource)
+        monkeypatch.setattr(root, "madrid_libraries_source", FakeLibrariesSource)
         monkeypatch.setattr(root, "TelegramMessageSender", FakeSender)
         monkeypatch.setattr(root, "SqliteDeliveryLog", FakeLog)
         monkeypatch.setattr(root, "run_weekly_schedule", fake_schedule)
@@ -98,7 +103,11 @@ def test_main_wiring(recorder: Recorder, tmp_path: Path) -> None:
     schedule["deliver"](FRIDAY)
 
     source, sender, log, friday = recorder.sent_with
-    assert type(source).__name__ == "FakeSource"
+    assert type(source).__name__ == "CombinedActivitySource"
+    assert [type(inner).__name__ for inner in source._sources] == [
+        "FakeSource",
+        "FakeLibrariesSource",
+    ]
     assert type(sender).__name__ == "FakeSender"
     assert type(log).__name__ == "FakeLog"
     assert friday == FRIDAY

@@ -1,5 +1,6 @@
 import json
 import re
+import shutil
 import sqlite3
 import stat
 from datetime import UTC, date, datetime, time, timedelta
@@ -31,6 +32,7 @@ from family_culture_bot.presentation.schedule.weekly_schedule import (
     run_weekly_schedule,
 )
 
+AREA_MAP = Path(__file__).parent.parent / "config" / "areas.yml"
 MADRID = ZoneInfo("Europe/Madrid")
 TOKEN = "987654:SECRET-token-value"
 CHAT_ID = 424242
@@ -87,6 +89,12 @@ class FakeTelegram:
 
     def close(self) -> None:
         pass
+
+
+def idle_updates(answer_question, send_guide, **kwargs) -> None:
+    """Sustituye la recepción de mensajes para que el test no abra la red."""
+    while not kwargs["should_stop"]():
+        kwargs["sleep"](0.005)
 
 
 class Time:
@@ -196,7 +204,7 @@ def test_special_characters_reach_telegram_escaped(tmp_path: Path) -> None:
     assert body["disable_web_page_preview"] is True
     assert "&lt;b&gt;" in text and "&lt;i&gt;" in text and "&amp;" in text
     assert '<a href="https://www.madrid.es/a?x=1&amp;y=&quot;2&quot;">' in text
-    assert text.count("<b>") == 2 and text.count("<a ") == 1
+    assert text.count("<b>") == 3 and text.count("<a ") == 1
     assert "👶 sin detectar" in text
     assert "http" not in re.sub(r"<[^>]*>", "", text)
     assert [row[0] for row in rows(path, "weekly_deliveries")] == ["2026-12-11"]
@@ -274,6 +282,7 @@ def test_main_runs_the_real_wiring_end_to_end(
     monkeypatch.setattr(root, "madrid_libraries_source", EmptySource)
     monkeypatch.setattr(root, "TelegramMessageSender", sender)
     monkeypatch.setattr(root, "run_weekly_schedule", schedule)
+    monkeypatch.setattr(root, "run_telegram_updates", idle_updates)
 
     code = root.main(
         {
@@ -336,6 +345,7 @@ def run_main_with_profile(
 ) -> tuple[int, FakeTelegram, Path]:
     (tmp_path / "config").mkdir()
     (tmp_path / "config" / "profiles.yml").write_text(document, encoding="utf-8")
+    shutil.copyfile(AREA_MAP, tmp_path / "config" / "areas.yml")
     monkeypatch.chdir(tmp_path)
     path = tmp_path / "log.db"
     telegram = FakeTelegram((200, OK))
@@ -359,6 +369,7 @@ def run_main_with_profile(
     monkeypatch.setattr(root, "madrid_libraries_source", EmptySource)
     monkeypatch.setattr(root, "TelegramMessageSender", sender)
     monkeypatch.setattr(root, "run_weekly_schedule", schedule)
+    monkeypatch.setattr(root, "run_telegram_updates", idle_updates)
     code = root.main(
         {
             "TELEGRAM_BOT_TOKEN": TOKEN,

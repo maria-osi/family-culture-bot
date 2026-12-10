@@ -24,6 +24,7 @@ class ErrorLabel(Enum):
     ACTIVITY_PRICE = "activity.price"
     ACTIVITY_SOURCE_URL = "activity.source_url"
     DELIVERY_DATE = "delivery.date"
+    AREA_MAP = "area_map"
 
 
 class ErrorReason(Enum):
@@ -129,6 +130,22 @@ _ERRORS = {
     (ErrorLabel.DELIVERY_DATE, ErrorReason.INVALID): (
         ErrorKind.VALIDATION,
         "La fecha de envío debe ser un viernes.",
+    ),
+    (ErrorLabel.AREA_MAP, ErrorReason.MISSING): (
+        ErrorKind.NOT_FOUND,
+        "No se encontró el archivo del mapa de zonas.",
+    ),
+    (ErrorLabel.AREA_MAP, ErrorReason.UNREADABLE): (
+        ErrorKind.VALIDATION,
+        "No se pudo leer el archivo del mapa de zonas.",
+    ),
+    (ErrorLabel.AREA_MAP, ErrorReason.INVALID_YAML): (
+        ErrorKind.VALIDATION,
+        "El YAML del mapa de zonas no es válido.",
+    ),
+    (ErrorLabel.AREA_MAP, ErrorReason.INVALID_SHAPE): (
+        ErrorKind.VALIDATION,
+        "La estructura del mapa de zonas no es válida.",
     ),
 }
 

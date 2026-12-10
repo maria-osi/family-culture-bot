@@ -35,7 +35,7 @@ def test_digest_shows_all_fields() -> None:
     assert digest.kind is WeeklyDigestKind.ACTIVITIES
     assert digest.included == (ACTIVITY,)
     assert "Taller ficticio" in digest.text
-    assert "sábado 12 de diciembre" in digest.text
+    assert "SÁBADO 12 DE DICIEMBRE" in digest.text
     assert "10:30" in digest.text
     assert "Centro cultural de ejemplo" in digest.text
     assert "4,50" in digest.text
@@ -86,13 +86,20 @@ def test_digest_formats_activity_with_bold_title_symbols_and_link() -> None:
     )
 
     spans = digest.message.spans
-    assert spans[0].bold and spans[0].text.startswith("Actividades desde")
+    assert spans[0].bold and spans[0].text.startswith(
+        "Actividades este finde (11-13 dic)"
+    )
     bold = [span.text for span in spans if span.bold]
-    assert bold == [spans[0].text, "Taller ficticio", "Otro taller"]
-    first, second = digest.text.split("\n\n")[1:]
+    assert bold == [
+        spans[0].text,
+        "📅 SÁBADO 12 DE DICIEMBRE",
+        "Taller ficticio",
+        "Otro taller",
+    ]
+    first, second = digest.text.split("\n\n")[2:]
     lines = first.split("\n")
     assert lines[0] == "Taller ficticio"
-    assert lines[1].startswith("📅") and "sábado 12 de diciembre, 10:30" in lines[1]
+    assert lines[1] == "🕐 10:30"
     assert lines[2].startswith("📍") and "Centro cultural de ejemplo" in lines[2]
     assert lines[3].startswith("💶") and "4,50" in lines[3]
     assert lines[4].startswith("👶")
@@ -225,7 +232,7 @@ def test_first_activity_that_does_not_fit_leaves_none_included() -> None:
         module.TELEGRAM_MESSAGE_LIMIT = original
 
     assert digest.included == ()
-    assert digest.text.startswith("Actividades desde el")
+    assert digest.text.startswith("Actividades este finde (11-13 dic)")
     assert "Taller ficticio" not in digest.text
 
 

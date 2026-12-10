@@ -1,6 +1,6 @@
 # Arquitectura de Family Culture Bot
 
-El bot será un solo proceso Python para un dominio de descubrimiento de actividades culturales. Telegram y el programador compartirán los casos de uso de búsqueda. La base Python ya contiene los paquetes del mapa, el punto de entrada local y las pruebas de arranque y fronteras. El [roadmap](ROADMAP.md) describe la entrega y los flujos previstos.
+El bot es un solo proceso Python para un dominio de descubrimiento de actividades culturales. Con Telegram configurado, el proceso ejecuta dos hilos: el del resumen semanal y el de la recepción de preguntas del chat. Telegram y el programador compartirán los casos de uso de búsqueda. La base Python ya contiene los paquetes del mapa, el punto de entrada local y las pruebas de arranque y fronteras. El [roadmap](ROADMAP.md) describe la entrega y los flujos previstos.
 
 ## Mapa de capas
 
@@ -9,7 +9,7 @@ El bot será un solo proceso Python para un dominio de descubrimiento de activid
 | Presentación | `src/family_culture_bot/presentation/` | Recibir actualizaciones de Telegram y disparos programados, validar entradas, mapearlas a solicitudes de aplicación y traducir sus resultados a mensajes. |
 | Aplicación | `src/family_culture_bot/application/` | Autorizar el acceso al perfil, coordinar cada caso de uso y definir los puertos para agendas, interpretación, redacción y entrega, y combinar varias agendas en una sola (`CombinedActivitySource`). Controlar las transacciones de sus operaciones. |
 | Dominio | `src/family_culture_bot/domain/` | Representar perfiles, criterios y actividades. Contener las reglas de selección, ordenación y deduplicación, con la hora recibida como dato. |
-| Infraestructura | `src/family_culture_bot/infrastructure/` | Implementar los puertos con Groq (`groq/`), el registro local de envíos en SQLite (`sqlite/`), agendas (`sources/`), configuración YAML (`profiles/`) y entrega saliente de Telegram (`telegram/`). |
+| Infraestructura | `src/family_culture_bot/infrastructure/` | Implementar los puertos con Groq (`groq/`), el registro local de envíos en SQLite (`sqlite/`), agendas (`sources/`), configuración YAML del perfil y del mapa de zonas (`profiles/`), el intérprete local de preguntas (`interpreter/`) y entrega saliente de Telegram (`telegram/`). |
 | Shared | `src/family_culture_bot/shared/` | Alojar código genérico y puro cuando lo compartan varias capas. |
 | Platform | `src/family_culture_bot/platform/` | Alojar integraciones transversales de ejecución cuando hagan falta. |
 | Raíz de composición | `src/family_culture_bot/__main__.py` | Cargar configuración, conectar adaptadores concretos con los puertos y arrancar la aplicación. |
@@ -23,7 +23,7 @@ Los datos que cruzan fronteras se transforman en contratos explícitos. Las enti
 
 | Ruta | Rol | Decisión |
 | --- | --- | --- |
-| `presentation/telegram/` | Entrada de Telegram | La biblioteca se decidirá al integrar Telegram. El piloto usará long polling. |
+| `presentation/telegram/` | Entrada de Telegram | Long polling de `getUpdates` con `http.client` de la biblioteca estándar. Sin biblioteca de Telegram. |
 | `presentation/schedule/` | Entrada del programador | Bucle propio con reloj y espera inyectados, sin dependencias nuevas. Dispara el envío los viernes a la hora configurada en `Europe/Madrid`. |
 | `infrastructure/telegram/` | Salida de Telegram | `http.client` de la biblioteca estándar y solo `sendMessage`. Sin biblioteca de Telegram. Traduce el mensaje neutro `RichMessage` de `application/` a HTML de Telegram. |
 

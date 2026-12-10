@@ -1,6 +1,6 @@
 # Instalación y operación del servicio local
 
-El bot corre como un LaunchAgent de `launchd` en el Mac de la persona titular. Arranca al iniciar sesión, se reinicia si termina con fallo o muere por una señal y no se reinicia tras una salida con código 0. No hay servidor, contenedor ni proveedor nuevo: Telegram sigue siendo el único tercero que recibe datos. Los ficheros están en `deploy/launchd/`.
+El bot corre como un LaunchAgent de `launchd` en el Mac de la persona titular. Arranca al iniciar sesión, se reinicia si termina con fallo o muere por una señal y no se reinicia tras una salida con código 0. No hay servidor, contenedor ni proveedor nuevo: el bot lee las preguntas del chat por long polling, con conexiones salientes, y Telegram sigue siendo el único tercero que recibe datos. Los ficheros están en `deploy/launchd/`.
 
 ## Requisitos
 
@@ -60,7 +60,7 @@ Tras una parada con `bootout` el servicio no vuelve hasta que lo cargues de nuev
 ## Registros y conservación
 
 - **Ubicación:** `~/Library/Logs/family-culture-bot/`, con la salida estándar y la de error del bot.
-- **Contenido:** el bot no tiene logging propio: escribe en la salida de error solo los fallos de arranque y de configuración, que nombran la variable o la ruta, y los avisos de `run-bot.sh`. No incluyen nombre, chat, texto del resumen ni token. Compruébalo con `check-secrets.sh`.
+- **Contenido:** el bot no tiene logging propio: escribe en la salida de error solo los fallos de arranque y de configuración, que nombran la variable o la ruta; los mensajes fijos del mapa de zonas inválido, del token que Telegram rechaza (nombra `TELEGRAM_BOT_TOKEN`) y de un fallo inesperado del proceso, y los avisos de `run-bot.sh`. No incluyen nombre, chat, pregunta, texto del resumen ni token. Compruébalo con `check-secrets.sh`.
 - **Conservación propuesta:** 56 días, el mismo plazo que el registro de envíos. No hay rotación automática: la purga es manual. Hazla al menos una vez al mes, con el servicio parado (`bootout`): purgar con el servicio en marcha puede desvincular un registro abierto. Vuelve a cargarlo con `install.sh`.
 
 ```bash
@@ -73,11 +73,11 @@ Para vaciar el registro del todo, para el servicio y borra los ficheros del dire
 
 Lee los registros tras cada viernes y tras cualquier reinicio inesperado. Si ves un traceback, un token o un chat en un registro, o un envío a un chat que no es el tuyo, trátalo como incidente: para el servicio, ejecuta `check-secrets.sh`, rota el token con BotFather y evalúalo según [docs/security.md](security.md) y la [DPIA](dpia.md).
 
-Códigos de salida del bot: `0` normal, `1` fallo del registro de envíos, `2` configuración incompleta o inválida (véase el [uso](USAGE.md#códigos-de-salida)). `run-bot.sh` añade el `78` si falta el fichero de entorno, no tiene modo `600` o no existe el intérprete. Con el fichero de entorno sin las dos variables obligatorias, el bot sale con `0` y el servicio no se reinicia (véase «Fichero de entorno»).
+Códigos de salida del bot: `0` normal, `1` fallo del registro de envíos o fallo inesperado del proceso, `2` configuración incompleta o inválida, incluido el mapa de zonas, o token rechazado por Telegram (véase el [uso](USAGE.md#códigos-de-salida)). `run-bot.sh` añade el `78` si falta el fichero de entorno, no tiene modo `600` o no existe el intérprete. Con el fichero de entorno sin las dos variables obligatorias, el bot sale con `0` y el servicio no se reinicia (véase «Fichero de entorno»).
 
 ### Bucle por configuración incompleta
 
-Como `launchd` reinicia tras cualquier salida distinta de 0, una configuración incompleta (salida 2) o un fallo de arranque (salida 78) provoca un reintento cada 60 s (`ThrottleInterval`). Se reconoce en el registro de error por el mismo mensaje repetido cada minuto, que nombra la variable o la ruta que falta (nunca su valor). Corrige el fichero de entorno y reinicia con `kickstart -k`; el bucle cesa solo cuando el arranque tiene éxito. Para cortarlo antes, para el servicio con `bootout`.
+Como `launchd` reinicia tras cualquier salida distinta de 0, una configuración incompleta (salida 2) o un fallo de arranque (salida 78) provoca un reintento cada 60 s (`ThrottleInterval`). Se reconoce en el registro de error por el mismo mensaje repetido cada minuto, que nombra la variable o la ruta que falta (nunca su valor). Un mapa de zonas inválido o un token que Telegram rechaza también salen con 2 y repiten su mensaje fijo cada minuto; en ese caso corrige `config/areas.yml` o el token. En los demás, corrige el fichero de entorno. Después reinicia con `kickstart -k`; el bucle cesa solo cuando el arranque tiene éxito. Para cortarlo antes, para el servicio con `bootout`.
 
 ## Registro de envíos
 

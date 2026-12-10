@@ -1,5 +1,6 @@
 from datetime import date, datetime, time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -24,6 +25,7 @@ class Recorder:
         self.log_path: Path | None = None
         self.schedule: dict | None = None
         self.sent_with: tuple | None = None
+        self.areas: tuple | None = None
 
     def install(self, monkeypatch: pytest.MonkeyPatch) -> None:
         recorder = self
@@ -46,11 +48,18 @@ class Recorder:
             recorder.built.append("schedule")
             recorder.schedule = {"deliver": deliver, **kwargs}
 
-        def fake_send(source, sender, log, friday) -> str:
+        def fake_send(
+            source, sender, log, friday, *, home_area=None, nearby_areas=()
+        ) -> str:
             recorder.sent_with = (source, sender, log, friday)
+            recorder.areas = (home_area, nearby_areas)
             return "enviado"
 
-        monkeypatch.setattr(root, "find_family_profile", lambda reader: object())
+        monkeypatch.setattr(
+            root,
+            "find_family_profile",
+            lambda reader: SimpleNamespace(home_area=None, nearby_areas=()),
+        )
         monkeypatch.setattr(root, "MadridActivitySource", FakeSource)
         monkeypatch.setattr(root, "TelegramMessageSender", FakeSender)
         monkeypatch.setattr(root, "SqliteDeliveryLog", FakeLog)
@@ -93,6 +102,7 @@ def test_main_wiring(recorder: Recorder, tmp_path: Path) -> None:
     assert type(sender).__name__ == "FakeSender"
     assert type(log).__name__ == "FakeLog"
     assert friday == FRIDAY
+    assert recorder.areas == (None, ())
 
 
 def test_main_uses_defaults_for_time_and_log_path(recorder: Recorder) -> None:
@@ -311,3 +321,15 @@ def test_main_does_not_emit_profile_area_or_ages(
         assert private not in caplog.text
         assert private not in received
         assert private not in written
+
+
+def test_main_passes_profile_areas_to_the_weekly_send(
+    recorder: Recorder, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    use_real_profile_reader(monkeypatch, tmp_path, PRIVATE_PROFILE)
+
+    code = root.main(complete(DELIVERY_LOG_PATH=str(tmp_path / "log.db")))
+    recorder.schedule["deliver"](FRIDAY)
+
+    assert code == 0
+    assert recorder.areas == (AREA, (AREA,))

@@ -1,4 +1,4 @@
-from dataclasses import FrozenInstanceError, asdict, fields
+from dataclasses import FrozenInstanceError, fields
 from pathlib import Path
 from traceback import format_exception
 from typing import get_type_hints
@@ -51,13 +51,84 @@ def write_profile(tmp_path: Path, document: bytes) -> Path:
 def test_reader_loads_the_documented_example_profile() -> None:
     profile = YamlProfileReader(EXAMPLE_PROFILE).find_family_profile()
 
-    assert profile == FamilyProfileSummary(display_name="Familia de ejemplo")
+    assert profile == FamilyProfileSummary(
+        display_name="Familia de ejemplo",
+        home_area="Centro",
+        nearby_areas=("Retiro", "Arganzuela"),
+    )
     assert "example_family_madrid" not in repr(profile)
-    assert [field.name for field in fields(profile)] == ["display_name"]
-    assert asdict(profile) == {"display_name": "Familia de ejemplo"}
-    exposed = repr(profile) + str(asdict(profile))
-    assert "Centro" not in exposed
-    assert BAND not in exposed
+    assert [field.name for field in fields(profile)] == [
+        "display_name",
+        "home_area",
+        "nearby_areas",
+    ]
+    exposed = repr(profile)
+    for private in ("Familia de ejemplo", "Centro", "Retiro", "Arganzuela", BAND):
+        assert private not in exposed
+
+
+def test_profile_summary_carries_home_and_nearby_areas(tmp_path: Path) -> None:
+    path = write_profile(
+        tmp_path,
+        profile_document(
+            "display_name: Titular ficticio\n"
+            "home_area: '  Zona Uno  '\n"
+            "nearby_areas:\n  - '  Zona Dos '\n  - Zona Tres"
+        ),
+    )
+
+    profile = YamlProfileReader(path).find_family_profile()
+
+    assert profile.home_area == "Zona Uno"
+    assert profile.nearby_areas == ("Zona Dos", "Zona Tres")
+    assert "Zona" not in repr(profile)
+
+
+def test_profile_summary_without_areas_has_none_and_empty(tmp_path: Path) -> None:
+    path = write_profile(tmp_path, profile_document("display_name: Titular ficticio"))
+
+    profile = YamlProfileReader(path).find_family_profile()
+
+    assert profile.home_area is None
+    assert profile.nearby_areas == ()
+
+
+def test_profile_summary_accepts_only_one_kind_of_area(tmp_path: Path) -> None:
+    only_home = write_profile(
+        tmp_path, profile_document("display_name: Titular\nhome_area: Zona Uno")
+    )
+    profile = YamlProfileReader(only_home).find_family_profile()
+    assert (profile.home_area, profile.nearby_areas) == ("Zona Uno", ())
+
+    only_nearby = write_profile(
+        tmp_path,
+        profile_document("display_name: Titular\nnearby_areas:\n  - Zona Dos"),
+    )
+    profile = YamlProfileReader(only_nearby).find_family_profile()
+    assert (profile.home_area, profile.nearby_areas) == (None, ("Zona Dos",))
+
+
+@pytest.mark.parametrize(
+    "areas",
+    [
+        "home_area: 5",
+        "home_area: ['Zona Uno']",
+        "nearby_areas: Zona Dos",
+        "nearby_areas:\n  - 7",
+    ],
+)
+def test_invalid_area_types_are_rejected_with_a_fixed_message(
+    tmp_path: Path, areas: str
+) -> None:
+    path = write_profile(
+        tmp_path, profile_document(f"display_name: Titular ficticio\n{areas}")
+    )
+
+    with pytest.raises(DomainError) as raised:
+        YamlProfileReader(path).find_family_profile()
+
+    assert "Zona" not in str(raised.value)
+    assert "Zona" not in repr(raised.value)
 
 
 def test_reader_accepts_any_single_profile_name(tmp_path: Path) -> None:

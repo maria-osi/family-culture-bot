@@ -5,17 +5,23 @@ import stat
 from datetime import UTC, date, datetime, time, timedelta
 from http.client import RemoteDisconnected
 from pathlib import Path
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import pytest
 
 from family_culture_bot import __main__ as root
 from family_culture_bot.application.find_cultural_activities import (
+    ActivitySearchFilters,
     ActivitySearchResult,
     CulturalActivitySummary,
 )
+from family_culture_bot.application.find_family_profile import find_family_profile
 from family_culture_bot.application.send_weekly_recommendations import (
     send_weekly_recommendations,
+)
+from family_culture_bot.infrastructure.profiles.yaml_profile_reader import (
+    YamlProfileReader,
 )
 from family_culture_bot.infrastructure.sqlite.delivery_log import SqliteDeliveryLog
 from family_culture_bot.infrastructure.telegram.telegram_message_sender import (
@@ -252,7 +258,11 @@ def test_main_runs_the_real_wiring_end_to_end(
             token, chat_id, connection_factory=telegram, sleep=moments.sleep
         )
 
-    monkeypatch.setattr(root, "find_family_profile", lambda reader: object())
+    monkeypatch.setattr(
+        root,
+        "find_family_profile",
+        lambda reader: SimpleNamespace(home_area=None, nearby_areas=()),
+    )
     monkeypatch.setattr(root, "MadridActivitySource", Source)
     monkeypatch.setattr(root, "TelegramMessageSender", sender)
     monkeypatch.setattr(root, "run_weekly_schedule", schedule)
@@ -271,3 +281,148 @@ def test_main_runs_the_real_wiring_end_to_end(
     assert [row[0] for row in rows(path, "weekly_deliveries")] == ["2026-12-11"]
     captured = capsys.readouterr()
     assert TOKEN not in captured.out + captured.err
+
+
+HOME_AREA = "Zona-Centinela-Alfa"
+NEARBY_AREA = "Zona-Centinela-Beta"
+OTHER_AREA = "Zona-Centinela-Gamma"
+PRIVATE_PROFILE = f"""profiles:
+  clave_ficticia:
+    display_name: Titular ficticio
+    city: Madrid
+    home_area: {HOME_AREA}
+    nearby_areas:
+      - {NEARBY_AREA}
+    child_ages:
+      - "3-5"
+    search_radius_km: 8
+"""
+
+
+class AreasSource:
+    def find_cultural_activities(self) -> ActivitySearchResult:
+        return ActivitySearchResult(
+            tuple(
+                CulturalActivitySummary(
+                    title=title,
+                    venue="Centro cultural de ejemplo",
+                    area=area,
+                    start_date=FRIDAY,
+                    start_time=time(10),
+                    source="Ayuntamiento de Madrid",
+                    source_url=f"https://www.madrid.es/{title.lower()}",
+                )
+                for title, area in (
+                    ("Tercera", OTHER_AREA),
+                    ("Segunda", NEARBY_AREA),
+                    ("Primera", HOME_AREA),
+                )
+            ),
+            0,
+        )
+
+
+def run_main_with_profile(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, document: str
+) -> tuple[int, FakeTelegram, Path]:
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "profiles.yml").write_text(document, encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    path = tmp_path / "log.db"
+    telegram = FakeTelegram((200, OK))
+    moments = Time(START, END)
+
+    def schedule(deliver, **kwargs) -> None:
+        run_weekly_schedule(
+            deliver,
+            send_time=kwargs["send_time"],
+            clock=lambda: moments.now,
+            sleep=moments.sleep,
+            should_stop=moments.stop,
+        )
+
+    def sender(token, chat_id, *, sleep):
+        return TelegramMessageSender(
+            token, chat_id, connection_factory=telegram, sleep=moments.sleep
+        )
+
+    monkeypatch.setattr(root, "MadridActivitySource", AreasSource)
+    monkeypatch.setattr(root, "TelegramMessageSender", sender)
+    monkeypatch.setattr(root, "run_weekly_schedule", schedule)
+    code = root.main(
+        {
+            "TELEGRAM_BOT_TOKEN": TOKEN,
+            "TELEGRAM_CHAT_ID": str(CHAT_ID),
+            "DELIVERY_LOG_PATH": str(path),
+        }
+    )
+    return code, telegram, path
+
+
+def test_profile_areas_never_leave_the_process(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level("DEBUG")
+
+    code, telegram, path = run_main_with_profile(monkeypatch, tmp_path, PRIVATE_PROFILE)
+
+    assert code == 0
+    assert len(telegram.requests) == 1
+    outgoing = json.dumps(telegram.requests[0], ensure_ascii=False)
+    text = telegram.requests[0]["body"]["text"]
+    # La ordenación se aplica, pero el mensaje no revela zonas ni orden.
+    assert text.index("Primera") < text.index("Segunda") < text.index("Tercera")
+    for marker in ("Centinela", "cercan", "orden", "zona", "proximidad"):
+        assert marker.lower() not in text.lower()
+    assert [row[0] for row in rows(path, "weekly_deliveries")] == ["2026-12-11"]
+    stored = rows(path, "delivered_activities")
+    assert len(stored) == 3
+    assert all(len(row) == 2 for row in stored)
+    database = "".join(
+        file.read_bytes().decode("utf-8", "replace")
+        for file in tmp_path.rglob("*")
+        if file.is_file() and file.name != "profiles.yml"
+    )
+    captured = capsys.readouterr()
+
+    profile = find_family_profile(YamlProfileReader())
+    representations = repr(
+        (
+            profile,
+            ActivitySearchFilters(home_area=HOME_AREA, nearby_areas=(NEARBY_AREA,)),
+        )
+    )
+    for area in (HOME_AREA, NEARBY_AREA):
+        for surface in (
+            outgoing,
+            database,
+            captured.out,
+            captured.err,
+            caplog.text,
+            representations,
+        ):
+            assert area not in surface
+
+
+def test_invalid_area_in_profile_fails_without_leaking_area(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level("DEBUG")
+    invalid = PRIVATE_PROFILE.replace(
+        f"      - {NEARBY_AREA}", f"      - {NEARBY_AREA}\n      - 7"
+    )
+
+    code, telegram, path = run_main_with_profile(monkeypatch, tmp_path, invalid)
+
+    captured = capsys.readouterr()
+    assert code == 2
+    assert telegram.requests == []
+    assert not path.exists()
+    for area in (HOME_AREA, NEARBY_AREA):
+        assert area not in captured.out + captured.err + caplog.text

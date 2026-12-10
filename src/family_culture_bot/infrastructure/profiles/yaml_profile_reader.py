@@ -161,4 +161,11 @@ class YamlProfileReader:
         display_name = FamilyProfile(display_name=profile["display_name"]).display_name
         if not _conforms(profile, _PROFILE_SCHEMA):
             raise _invalid_shape()
-        return FamilyProfileSummary(display_name=display_name)
+        home_area = profile.get("home_area")
+        return FamilyProfileSummary(
+            display_name=display_name,
+            home_area=home_area.strip() if home_area is not None else None,
+            nearby_areas=tuple(
+                area.strip() for area in profile.get("nearby_areas", [])
+            ),
+        )

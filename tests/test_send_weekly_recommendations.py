@@ -382,3 +382,78 @@ def test_repeated_link_records_only_dates_inside_window() -> None:
         find_activity_fingerprint(link, date(2026, 12, 12)),
     )
     assert "sábado 12 de diciembre" in sender.sent[0]
+
+
+def test_digest_cut_keeps_the_nearest_activities() -> None:
+    far = tuple(
+        replace(make(f"Lejana{n}", FRIDAY), area="Otra", start_time=time(9))
+        for n in range(200)
+    )
+    near = tuple(
+        replace(make(f"Cercana{n}", SUNDAY), area="Centro", start_time=time(20))
+        for n in range(3)
+    )
+    sender, log = Sender(), Log()
+
+    send_weekly_recommendations(
+        Source(result(*far, *near)), sender, log, FRIDAY, home_area="Centro"
+    )
+
+    recorded = log.confirmed[FRIDAY]
+    assert len(recorded) < len(far) + len(near)
+    for activity in near:
+        assert fingerprint(activity) in recorded
+        assert activity.title in sender.sent[0]
+    assert fingerprint(far[-1]) not in recorded
+    assert far[-1].title not in sender.sent[0]
+    assert set(recorded) <= {fingerprint(a) for a in (*far, *near)}
+
+
+def test_digest_cut_prefers_home_then_nearby_over_the_rest() -> None:
+    rest = tuple(replace(make(f"Resto{n}"), area="Otra") for n in range(200))
+    nearby = replace(make("Vecina", SUNDAY), area="Retiro")
+    home = replace(make("Propia", SUNDAY), area="Centro")
+    sender, log = Sender(), Log()
+
+    send_weekly_recommendations(
+        Source(result(*rest, nearby, home)),
+        sender,
+        log,
+        FRIDAY,
+        home_area="Centro",
+        nearby_areas=("Retiro",),
+    )
+
+    recorded = log.confirmed[FRIDAY]
+    assert recorded[:2] == (fingerprint(home), fingerprint(nearby))
+
+
+def test_without_areas_the_weekly_order_is_unchanged() -> None:
+    first = replace(make("Primera"), area="Otra")
+    second = replace(make("Segunda"), area="Centro")
+    sender, log = Sender(), Log()
+
+    send_weekly_recommendations(Source(result(first, second)), sender, log, FRIDAY)
+
+    assert log.confirmed[FRIDAY] == (fingerprint(first), fingerprint(second))
+
+
+def test_areas_are_keyword_only_and_never_reach_message_or_log() -> None:
+    activity = replace(make("Taller"), area="Zona Unica")
+    sender, log = Sender(), Log()
+
+    send_weekly_recommendations(
+        Source(result(activity)),
+        sender,
+        log,
+        FRIDAY,
+        home_area="Zona Unica",
+        nearby_areas=("Zona Vecina",),
+    )
+
+    assert "Zona Vecina" not in sender.sent[0]
+    assert "Zona Unica" not in repr(log.confirmed)
+    with pytest.raises(TypeError):
+        send_weekly_recommendations(  # type: ignore[misc]
+            Source(), Sender(), Log(), FRIDAY, "Zona Unica"
+        )

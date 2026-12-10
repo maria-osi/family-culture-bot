@@ -87,7 +87,7 @@ def main(environ: Mapping[str, str] | None = None) -> int:
     log_path = Path(_read_variable(environ, _LOG_PATH) or _DEFAULT_LOG_PATH)
 
     try:
-        find_family_profile(YamlProfileReader())
+        profile = find_family_profile(YamlProfileReader())
     except DomainError as error:
         return _fail(str(error), _CONFIG_ERROR_EXIT)
 
@@ -96,7 +96,14 @@ def main(environ: Mapping[str, str] | None = None) -> int:
         source = MadridActivitySource()
         sender = TelegramMessageSender(token, chat_id, sleep=time.sleep)
         run_weekly_schedule(
-            lambda friday: send_weekly_recommendations(source, sender, log, friday),
+            lambda friday: send_weekly_recommendations(
+                source,
+                sender,
+                log,
+                friday,
+                home_area=profile.home_area,
+                nearby_areas=profile.nearby_areas,
+            ),
             send_time=send_time,
             clock=lambda: datetime.now().astimezone(),
             sleep=time.sleep,

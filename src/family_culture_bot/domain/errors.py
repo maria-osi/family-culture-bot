@@ -16,6 +16,7 @@ class ErrorLabel(Enum):
     FILTERS_PREFER_FREE = "filters.prefer_free"
     FILTERS_AREAS = "filters.areas"
     FILTERS_INTERESTS = "filters.interests"
+    FILTERS_PROXIMITY = "filters.proximity"
     ACTIVITY_TEXT = "activity.text"
     ACTIVITY_DATES = "activity.dates"
     ACTIVITY_START_TIME = "activity.start_time"
@@ -96,6 +97,10 @@ _ERRORS = {
     (ErrorLabel.FILTERS_INTERESTS, ErrorReason.INVALID): (
         ErrorKind.VALIDATION,
         "Los intereses deben contener texto.",
+    ),
+    (ErrorLabel.FILTERS_PROXIMITY, ErrorReason.INVALID): (
+        ErrorKind.VALIDATION,
+        "Las zonas de cercanía deben contener texto.",
     ),
     (ErrorLabel.ACTIVITY_TEXT, ErrorReason.INVALID): (
         ErrorKind.VALIDATION,

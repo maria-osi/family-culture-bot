@@ -57,6 +57,9 @@ def test_search_filters_keep_explicit_values() -> None:
         ({"prefer_free": 1}, "prefer_free"),
         ({"areas": ("Madrid", " ")}, "areas"),
         ({"interests": ("",)}, "interests"),
+        ({"home_area": " "}, "proximity"),
+        ({"home_area": 3}, "proximity"),
+        ({"nearby_areas": ("Zona B", "")}, "proximity"),
     ],
 )
 def test_search_filters_reject_inconsistent_values(
@@ -132,3 +135,15 @@ def test_cultural_activity_keeps_the_url_parser_failure_private() -> None:
     assert error.code == "activity.source_url.invalid"
     assert isinstance(error.cause, ValueError)
     assert str(error.cause) not in "".join(format_exception(error))
+
+
+def test_search_filters_proximity_error_and_repr_hide_the_area_values() -> None:
+    marker = "zona-secreta-unica"
+    filters = SearchFilters(home_area=marker, nearby_areas=(marker,))
+
+    assert marker not in repr(filters)
+    with pytest.raises(DomainError) as error:
+        SearchFilters(home_area=marker, nearby_areas=(marker, " "))
+
+    assert error.value.code == "filters.proximity.invalid"
+    assert marker not in str(error.value)

@@ -5,7 +5,7 @@ Bot de Telegram para encontrar actividades culturales infantiles por zona, edad,
 ## Funcionamiento previsto
 
 1. El primer adaptador consulta la agenda cultural del Ayuntamiento de Madrid. La cobertura podrá ampliarse con fuentes verificables de bibliotecas, centros culturales y museos.
-2. Python filtra, deduplica y ordena las fichas municipales según los criterios disponibles. El resumen mostrará fecha, lugar, precio, edad y un enlace a la fuente con la palabra «Más información», y detalles de inscripción cuando consten. La edad sale siempre como «sin detectar», porque el bot no la infiere. Telegram recibe el mensaje con formato HTML (negrita y enlace) que genera el adaptador de salida.
+2. Python filtra, deduplica y ordena las fichas municipales según los criterios disponibles. El resumen muestra fecha, lugar, precio, edad y un enlace a la fuente como la palabra «Más información» con hipervínculo, y detalles de inscripción cuando consten. La edad sale siempre como «sin detectar», aunque la ficha la traiga, porque el bot no la infiere. Telegram recibe el mensaje con formato HTML (negrita y enlace) que genera el adaptador de salida.
 3. Telegram entrega el resumen semanal compuesto con plantillas. El bot no guarda el chat en el registro y conserva solo el registro local de envíos descrito en la configuración.
 4. La prueba inicial de Groq usará ejemplos sintéticos. La persona titular acepta que zona de residencia y franja de edad puedan salir a Groq como parámetros de búsqueda, pero ese envío no existe todavía y, antes de activarlo, hay que completar las comprobaciones de la [DPIA](docs/dpia.md) sobre ese proveedor, que sigue pendiente. El chatbot usará Groq para interpretar preguntas en lenguaje natural una vez verificado el flujo real. La aplicación aplicará los filtros y preparará la respuesta a partir de las actividades obtenidas.
 
@@ -42,7 +42,7 @@ Los secretos del bot se leen de variables de entorno. Para desarrollo local, el 
 
 ## Estado
 
-Sin configuración de Telegram, la aplicación arranca en local sin conexiones de red. Con `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`, valida el perfil y ejecuta el programador, que envía el resumen cada viernes y, si arranca un viernes después de la hora sin envío confirmado, envía en el arranque. El resumen cubre desde ese viernes hasta el domingo siguiente. Consulta la [hoja de ruta](docs/ROADMAP.md).
+Sin configuración de Telegram, la aplicación arranca en local sin conexiones de red. Con `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`, valida el perfil y ejecuta el programador, que envía el resumen cada viernes y, si arranca un viernes después de la hora sin envío confirmado, envía en el arranque. El resumen cubre desde ese viernes hasta el domingo siguiente, ambos inclusive (3 días), y una actividad entra si la fecha de su celebración cae en esa ventana: una serie que empezó antes no entra aunque siga abierta. Sin ventana de fechas, sigue contando el rango abierto de la actividad. Consulta la [hoja de ruta](docs/ROADMAP.md).
 
 El repositorio incluye un despliegue local como LaunchAgent de `launchd` en `deploy/launchd/`: arranca el bot al iniciar sesión y lo reinicia tras un fallo. Las variables de arriba no cambian y los códigos de salida del bot tampoco; `run-bot.sh` añade el `78` cuando falta el fichero de entorno, no tiene modo `600` o no existe el intérprete. La [guía de operación](docs/operations.md) explica la instalación, los registros, el caso del Mac suspendido y la lista de comprobación frente a Codex. La validación con envío real y la comparación de dos viernes siguen pendientes.
 
@@ -52,7 +52,7 @@ La llamada admite filtros opcionales, por ejemplo `find_cultural_activities(Madr
 
 El resultado indica con `agenda_was_empty` si la agenda estaba vacía. El valor es `True` cuando la fuente devuelve cero fichas y cero descartes de normalización. Si la agenda contiene fichas válidas pero ninguna coincide con la búsqueda, el valor es `False` aunque el contador de descartes sea cero.
 
-La agenda confirma el distrito, la fecha, la hora cuando consta y la gratuidad. El filtro de edad exige al menos un límite de edad compatible. El filtro de presupuesto exige un precio verificable o gratuidad confirmada. La agenda municipal actual deja sin confirmar la edad recomendada y el importe de las actividades de pago.
+La agenda confirma el distrito, la fecha, la hora cuando consta y la gratuidad. El filtro de edad exige al menos un límite de edad compatible. El filtro de presupuesto exige un precio verificable o gratuidad confirmada. La agenda municipal actual deja sin confirmar la edad recomendada y el importe de las actividades de pago. En el resumen, la edad sale «sin detectar» porque el bot no la infiere, aunque la ficha la traiga.
 
 ## Instalación y arranque local
 

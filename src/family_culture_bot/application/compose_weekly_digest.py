@@ -53,10 +53,9 @@ _WEEKDAYS = (
 )
 
 _FIXED_TEXTS = {
-    "NO_MATCHES": "Este fin de semana no hay actividades que coincidan con tu búsqueda.",
+    "NO_MATCHES": "Estos días no hay actividades que coincidan con tu búsqueda.",
     "NOTHING_NEW": (
-        "Este fin de semana no hay novedades: ya te envié todas las actividades "
-        "que encajan."
+        "Estos días no hay novedades: ya te envié todas las actividades que encajan."
     ),
     "EMPTY_AGENDA": "La agenda cultural no tiene actividades publicadas por ahora.",
     "SOURCE_FAILURE": (
@@ -147,7 +146,7 @@ def compose_weekly_digest(
 
     spans: tuple[TextSpan, ...] = (
         TextSpan(
-            f"Actividades para el fin de semana del {_format_date(delivery_date)}:",
+            f"Actividades desde el {_format_date(delivery_date)}:",
             bold=True,
         ),
     )

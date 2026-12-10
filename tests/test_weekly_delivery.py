@@ -6,22 +6,22 @@ from family_culture_bot.domain.errors import DomainError, ErrorKind
 from family_culture_bot.domain.weekly_delivery import (
     DELIVERY_RETENTION_DAYS,
     find_activity_fingerprint,
+    find_delivery_window,
     find_retention_cutoff,
-    find_weekend_window,
 )
 
 FRIDAY = date(2026, 12, 11)
 
 
-def test_weekend_window() -> None:
-    assert find_weekend_window(FRIDAY) == (date(2026, 12, 11), date(2026, 12, 13))
+def test_delivery_window() -> None:
+    assert find_delivery_window(FRIDAY) == (date(2026, 12, 11), date(2026, 12, 13))
 
 
 @pytest.mark.parametrize("offset", [1, 2, 3, 4, 5, 6])
-def test_weekend_window_rejects_non_friday(offset: int) -> None:
+def test_delivery_window_rejects_non_friday(offset: int) -> None:
     day = date.fromordinal(FRIDAY.toordinal() + offset)
     with pytest.raises(DomainError) as error:
-        find_weekend_window(day)
+        find_delivery_window(day)
     assert error.value.kind is ErrorKind.VALIDATION
 
 

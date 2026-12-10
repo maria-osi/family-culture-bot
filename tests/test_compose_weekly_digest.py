@@ -86,7 +86,7 @@ def test_digest_formats_activity_with_bold_title_symbols_and_link() -> None:
     )
 
     spans = digest.message.spans
-    assert spans[0].bold and spans[0].text.startswith("Actividades para")
+    assert spans[0].bold and spans[0].text.startswith("Actividades desde")
     bold = [span.text for span in spans if span.bold]
     assert bold == [spans[0].text, "Taller ficticio", "Otro taller"]
     first, second = digest.text.split("\n\n")[1:]
@@ -215,7 +215,7 @@ def test_first_activity_that_does_not_fit_leaves_none_included() -> None:
         module.TELEGRAM_MESSAGE_LIMIT = original
 
     assert digest.included == ()
-    assert digest.text.startswith("Actividades para el fin de semana")
+    assert digest.text.startswith("Actividades desde el")
     assert "Taller ficticio" not in digest.text
 
 
@@ -238,3 +238,12 @@ def test_digest_excludes_profile_data() -> None:
         digest = compose_weekly_digest(kind, activities, FRIDAY)
         assert name not in digest.text
         assert "Sintetico" not in digest.text
+
+
+def test_message_never_mentions_weekend() -> None:
+    for kind in WeeklyDigestKind:
+        activities = (ACTIVITY,) if kind is WeeklyDigestKind.ACTIVITIES else ()
+
+        digest = compose_weekly_digest(kind, activities, FRIDAY)
+
+        assert "fin de semana" not in digest.text.lower()

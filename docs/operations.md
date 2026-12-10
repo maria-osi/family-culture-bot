@@ -120,7 +120,7 @@ La hace la persona titular, no ningún agente, con el token y el chat reales.
 
 Compara el primer resumen real con el de la tarea de Codex del mismo periodo, según la [línea base](weekly-search-baseline.md#lista-de-comparación-del-piloto). Anota en cada punto qué muestra Codex, qué muestra Telegram y la diferencia, sin copiar datos del perfil ni identificadores.
 
-- [ ] **Misma ventana y mismos filtros:** fechas de inicio y fin, zonas, edad, tipos de actividad y presupuesto.
+- [ ] **Misma ventana y mismos filtros:** fechas de inicio y fin, zonas, edad, tipos de actividad y presupuesto. La ventana del bot es del viernes al domingo siguiente (3 días inclusivos, por fecha de celebración); la de la tarea de Codex puede diferir.
 - [ ] **Cobertura:** zonas y fuentes comprobadas, pendientes o incompletas, y actividades presentes en ambos o solo en uno.
 - [ ] **Adecuación:** precio compatible con el perfil (la edad del bot sale siempre «sin detectar» y no se infiere; la de Codex puede aparecer), fecha, hora y lugar correctos, sin actividades caducadas.
 - [ ] **Enlaces:** el enlace es la palabra «Más información» con hipervínculo, no la URL, y cada uno abre la ficha municipal o la agenda que respalda la actividad.

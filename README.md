@@ -1,6 +1,6 @@
 # Family Culture Bot
 
-Bot de Telegram para encontrar actividades culturales infantiles por zona, edad, fecha y presupuesto. En el piloto, una sola persona adulta recibe el resumen de cada viernes en su chat privado. Se ejecuta con `python -m family_culture_bot`.
+Bot de Telegram para encontrar actividades culturales infantiles por zona, edad, fecha y presupuesto. En el piloto, una sola persona adulta recibe el resumen de cada viernes en su chat privado y puede preguntar en él por las actividades de una fecha y una zona. Se ejecuta con `python -m family_culture_bot`.
 
 > **Aviso**: el bot trata datos personales de una familia (zona de residencia y franja de edad). Antes de usarlo con datos reales, completa las comprobaciones de la [DPIA](docs/dpia.md#piloto-personal). Los datos de las agendas son de terceros: consulta [NOTICE](NOTICE).
 
@@ -30,8 +30,8 @@ cp .env.example .env
 
 | Variable | Para qué |
 | --- | --- |
-| `TELEGRAM_BOT_TOKEN` | Token del bot. Obligatoria para el envío semanal. |
-| `TELEGRAM_CHAT_ID` | Chat privado autorizado. Obligatoria para el envío semanal. |
+| `TELEGRAM_BOT_TOKEN` | Token del bot. Obligatoria para el envío semanal y las preguntas del chat. |
+| `TELEGRAM_CHAT_ID` | Chat privado autorizado, el único que recibe el resumen y cuyas preguntas se responden. Obligatoria. |
 | `WEEKLY_SEND_TIME` | Hora del envío del viernes (`Europe/Madrid`). Por defecto `09:00`. |
 | `DELIVERY_LOG_PATH` | Registro local de envíos. Por defecto `data/delivery_log.db`. |
 
@@ -51,7 +51,7 @@ cp config/profiles.example.yml config/profiles.yml
 python -m family_culture_bot
 ```
 
-Sin `TELEGRAM_BOT_TOKEN` ni `TELEGRAM_CHAT_ID`, el comando confirma que la base está disponible y termina con código 0. Con ambas, valida el perfil y ejecuta el programador, que envía el resumen cada viernes. El uso diario, el formato del resumen y los reintentos están en [docs/USAGE.md](docs/USAGE.md).
+Sin `TELEGRAM_BOT_TOKEN` ni `TELEGRAM_CHAT_ID`, el comando confirma que la base está disponible y termina con código 0. Con ambas, valida el perfil y el mapa de zonas, envía el resumen cada viernes y responde a la vez las preguntas del chat autorizado. El uso diario, el formato del resumen, las preguntas admitidas y los reintentos están en [docs/USAGE.md](docs/USAGE.md).
 
 ### Comprobaciones
 
@@ -70,8 +70,8 @@ Import Linter analiza la copia importable del paquete. Reinstala el paquete desp
 
 | Código | Qué hacer |
 | --- | --- |
-| `2` | Configuración incompleta o inválida. El mensaje nombra la variable o el error del perfil, sin mostrar valores. |
-| `1` | Fallo del registro de envíos. Revisa la ruta de `DELIVERY_LOG_PATH` y sus permisos. |
+| `2` | Configuración incompleta o inválida, o token rechazado por Telegram. El mensaje nombra la variable o el error del perfil o del mapa de zonas, sin mostrar valores. |
+| `1` | Fallo del registro de envíos o fallo inesperado. Revisa la ruta de `DELIVERY_LOG_PATH` y sus permisos; un fallo inesperado deja un mensaje fijo sin la causa. |
 | `78` | Solo en el servicio `launchd`: falta el fichero de entorno, no tiene modo `600` o no existe el intérprete. |
 
 La lista completa está en [docs/USAGE.md](docs/USAGE.md#códigos-de-salida) y los incidentes del servicio, en [docs/operations.md](docs/operations.md).
@@ -79,13 +79,14 @@ La lista completa está en [docs/USAGE.md](docs/USAGE.md#códigos-de-salida) y l
 ## Documentación
 
 - [`docs/CONSTITUTION.md`](docs/CONSTITUTION.md): objetivo, alcance, principios y datos personales.
-- [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md): perfil privado, variables de entorno y registro de envíos.
-- [`docs/USAGE.md`](docs/USAGE.md): funcionamiento, envío semanal, reintentos y consulta de actividades.
+- [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md): perfil privado, mapa de zonas, variables de entorno y registro de envíos.
+- [`docs/USAGE.md`](docs/USAGE.md): funcionamiento, envío semanal, preguntas en el chat, reintentos y consulta de actividades.
 - [`docs/operations.md`](docs/operations.md): instalación y operación del servicio local de `launchd`.
 - [`docs/ROADMAP.md`](docs/ROADMAP.md): orden de entrega e integración con Groq.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): capas, dependencias y fronteras.
 - [`docs/dpia.md`](docs/dpia.md), [`docs/ai-act.md`](docs/ai-act.md), [`docs/security.md`](docs/security.md), [`docs/system-card.md`](docs/system-card.md): protección de datos, AI Act, amenazas y sistema.
 - [`config/search_policy.yml`](config/search_policy.yml): fuentes, campos requeridos y orden de los criterios.
+- [`config/areas.yml`](config/areas.yml): distritos y barrios que el bot reconoce en una pregunta del chat.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): cómo proponer cambios.
 - [`AGENTS.md`](AGENTS.md): reglas para agentes de IA.
 

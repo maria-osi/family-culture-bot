@@ -360,8 +360,8 @@ def test_only_window_dates_are_shown() -> None:
     send_weekly_recommendations(source, sender, log, FRIDAY)
 
     text = sender.sent[0]
-    assert "sábado 12 de diciembre" in text and "Sabado" in text
-    assert "domingo 13 de diciembre" in text and "Domingo" in text
+    assert "SÁBADO 12 DE DICIEMBRE" in text and "Sabado" in text
+    assert "DOMINGO 13 DE DICIEMBRE" in text and "Domingo" in text
     assert "Jueves" not in text and "Lunes" not in text
     assert len(log.confirmed[FRIDAY]) == 2
 
@@ -381,7 +381,7 @@ def test_repeated_link_records_only_dates_inside_window() -> None:
     assert log.confirmed[FRIDAY] == (
         find_activity_fingerprint(link, date(2026, 12, 12)),
     )
-    assert "sábado 12 de diciembre" in sender.sent[0]
+    assert "SÁBADO 12 DE DICIEMBRE" in sender.sent[0]
 
 
 def test_digest_cut_keeps_the_nearest_activities() -> None:

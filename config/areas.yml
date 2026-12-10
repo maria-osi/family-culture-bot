@@ -1,0 +1,9 @@
+# Mapa de zonas: cada distrito, escrito como lo publica la agenda municipal,
+# con sus barrios. Es el único origen del vocabulario de zonas del bot.
+districts:
+  Arganzuela: []
+  Centro: []
+  Hortaleza:
+    - Sanchinarro
+    - Valdebebas
+  Retiro: []

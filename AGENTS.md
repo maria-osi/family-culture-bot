@@ -7,8 +7,8 @@ Objetivo, alcance y principios: [docs/CONSTITUTION.md](docs/CONSTITUTION.md).
 ## Documentos
 
 - [README.md](README.md): requisitos, arranque, comprobaciones y mapa de la documentación.
-- [docs/CONFIGURATION.md](docs/CONFIGURATION.md): perfil privado, variables de entorno y registro de envíos.
-- [docs/USAGE.md](docs/USAGE.md): funcionamiento, envío semanal, reintentos y consulta de actividades.
+- [docs/CONFIGURATION.md](docs/CONFIGURATION.md): perfil privado, mapa de zonas, variables de entorno y registro de envíos.
+- [docs/USAGE.md](docs/USAGE.md): funcionamiento, envío semanal, preguntas en el chat, reintentos y consulta de actividades.
 - [docs/CONSTITUTION.md](docs/CONSTITUTION.md): objetivo, alcance, principios y tratamiento de datos personales.
 - [docs/operations.md](docs/operations.md): instalación y operación del servicio local de `launchd` y lista de comprobación frente a Codex.
 - [docs/ROADMAP.md](docs/ROADMAP.md): orden de entrega, funcionamiento del bot e integración con Groq.

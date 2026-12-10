@@ -2,16 +2,17 @@
 
 Cómo funciona el bot una vez configurado. Las variables y el perfil están en [CONFIGURATION.md](CONFIGURATION.md) y el orden de entrega, en la [hoja de ruta](ROADMAP.md).
 
-## Funcionamiento previsto
+## Funcionamiento
 
 1. El bot consulta dos agendas oficiales del portal de datos abiertos del Ayuntamiento de Madrid: la agenda cultural y la de actividades de las bibliotecas municipales. Los museos y centros culturales municipales ya aparecen en la primera. Cada fuente nueva debe ser oficial, estable y de formato estructurado.
 2. Python filtra, deduplica y ordena las fichas municipales según los criterios disponibles. El resumen muestra fecha, lugar, precio, edad y un enlace a la fuente como la palabra «Más información» con hipervínculo, y detalles de inscripción cuando consten. La edad se detecta leyendo solo el título y la descripción de la ficha (nunca la URL) y se muestra como «a partir de N años», «de N a M años», «hasta N años» o «N años»; si el texto no la dice, es ambigua («3 años de historia») o se contradice, sale «sin detectar». Telegram recibe el mensaje con formato HTML (negrita y enlace) que genera el adaptador de salida.
-3. Telegram entrega el resumen semanal compuesto con plantillas. El bot no guarda el chat en el registro y conserva solo el registro local de envíos descrito en la configuración.
-4. La prueba inicial de Groq usará ejemplos sintéticos. La persona titular acepta que zona de residencia y franja de edad puedan salir a Groq como parámetros de búsqueda, pero ese envío no existe todavía y, antes de activarlo, hay que completar las comprobaciones de la [DPIA](dpia.md) sobre ese proveedor, que sigue pendiente. El chatbot usará Groq para interpretar preguntas en lenguaje natural una vez verificado el flujo real. La aplicación aplicará los filtros y preparará la respuesta a partir de las actividades obtenidas.
+3. Telegram entrega el resumen semanal y las respuestas a las preguntas del chat autorizado, compuestos con plantillas. El bot no guarda el chat en el registro y conserva solo el registro local de envíos descrito en la configuración.
+4. Un intérprete local por reglas, sin modelo de IA, saca la fecha y la zona de cada pregunta del chat; la aplicación aplica los filtros y prepara la respuesta con las actividades obtenidas (ver [Preguntas en el chat](#preguntas-en-el-chat)).
+5. Groq queda para otra entrega y el bot no le envía nada. Su prueba inicial usará ejemplos sintéticos. La persona titular acepta que la zona de residencia y la franja de edad salgan a Groq como parámetros de búsqueda; antes de activar ese envío hay que completar las comprobaciones de la [DPIA](dpia.md) sobre ese proveedor, que siguen pendientes.
 
 ## Estado y envío semanal
 
-Sin configuración de Telegram, la aplicación arranca en local sin conexiones de red. Con `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`, valida el perfil y ejecuta el programador, que envía el resumen cada viernes y, si arranca un viernes después de la hora sin envío confirmado, envía en el arranque. El resumen cubre desde ese viernes hasta el domingo siguiente, ambos inclusive (3 días), y una actividad entra si la fecha de su celebración cae en esa ventana: una serie que empezó antes no entra aunque siga abierta. Sin ventana de fechas, sigue contando el rango abierto de la actividad. Consulta la [hoja de ruta](ROADMAP.md).
+Sin configuración de Telegram, la aplicación arranca en local sin conexiones de red. Con `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`, valida el perfil y el mapa de zonas y ejecuta a la vez la recepción de preguntas del chat y el programador, que envía el resumen cada viernes y, si arranca un viernes después de la hora sin envío confirmado, envía en el arranque. El resumen cubre desde ese viernes hasta el domingo siguiente, ambos inclusive (3 días), y una actividad entra si la fecha de su celebración cae en esa ventana: una serie que empezó antes no entra aunque siga abierta. Sin ventana de fechas, sigue contando el rango abierto de la actividad. Consulta la [hoja de ruta](ROADMAP.md).
 
 El repositorio incluye un despliegue local como LaunchAgent de `launchd` en `deploy/launchd/`: arranca el bot al iniciar sesión y lo reinicia tras un fallo. Las variables de arriba no cambian y los códigos de salida del bot tampoco; `run-bot.sh` añade el `78` cuando falta el fichero de entorno, no tiene modo `600` o no existe el intérprete. La [guía de operación](operations.md) explica la instalación, los registros, el caso del Mac suspendido y la lista de comprobación frente a Codex. La validación con envío real y la comparación de dos viernes siguen pendientes.
 
@@ -21,9 +22,23 @@ El repositorio incluye un despliegue local como LaunchAgent de `launchd` en `dep
 
 **Fallo de la fuente.** Si una agenda falla pero otra responde, el resumen sale con las fichas disponibles y un aviso final de que puede faltar alguna actividad. Si todas fallan, el bot envía un aviso de servicio degradado. Ese viernes queda como confirmado, sin huellas de fichas, y no se reintenta ese día.
 
+## Preguntas en el chat
+
+El bot responde las preguntas de texto del chat de `TELEGRAM_CHAT_ID` con las actividades de una fecha y, si la pregunta la nombra, de una zona. Lee los mensajes por long polling y no guarda nada: ni la pregunta, ni la zona, ni la fecha, ni el chat. Ignora sin responder los mensajes de cualquier otro chat.
+
+**Fechas.** Admite «hoy», «mañana», «este» o «esta» con un día de la semana («este sábado»), «próximo» con un día de la semana, «este finde» o «este fin de semana» (sábado y domingo; si ya es sábado o domingo, lo que queda de ese fin de semana) y una fecha `d/m`, `d/m/aa` o `d/m/aaaa`. Una fecha sin año es del año en curso o, si ya ha pasado, del siguiente. Cualquier otra expresión de fecha («pasado mañana», «la semana que viene», un día de la semana sin «este» ni «próximo»), una pregunta sin fecha, varias fechas distintas, una fecha imposible o una fecha pasada hacen que el bot pida una fecha concreta, sin consultar la agenda.
+
+**Zonas.** Reconoce los distritos y barrios de [`config/areas.yml`](CONFIGURATION.md#mapa-de-zonas) como palabras completas, sin distinguir mayúsculas ni tildes, y prefiere el nombre más largo. El mapa es parcial: solo trae los distritos comprobados, así que otro distrito de Madrid cuenta como una zona que el mapa no conoce. Un barrio busca en su distrito. Sin zona, busca en todas. Si el nombre lleva a varios distritos o tras «en» viene una zona que el mapa no conoce, el bot pide aclarar la zona, sin consultar la agenda. Un fallo de zona se avisa antes que uno de fecha.
+
+**Respuestas.** La respuesta lleva un título con la fecha o el intervalo y las fichas ordenadas y filtradas por edad como en el resumen semanal, hasta el límite de 4096 caracteres de Telegram. Si ninguna ficha coincide, si la agenda está vacía o si ninguna agenda responde, el bot envía un mensaje distinto para cada caso; si falla solo una agenda, añade el aviso de que puede faltar alguna actividad. Los textos fijos de las respuestas no repiten la pregunta, la zona ni la franja de edad.
+
+**Ayuda y límites.** Un mensaje que empieza por `/` recibe la ayuda con las formas de fecha admitidas y ejemplos. Un mensaje sin texto recibe el aviso de que solo entiende texto. Una pregunta de más de 300 caracteres, sin contar los espacios exteriores, recibe el aviso de que es demasiado larga. Se atienden como mucho 5 mensajes por minuto: el primero que excede el límite recibe un aviso y los siguientes se ignoran hasta que la ventana de un minuto deja sitio.
+
+**Arranque y fallos.** Al arrancar, el bot descarta los mensajes que llegaron mientras estaba parado y solo responde los nuevos. Si Telegram no responde, pide esperar o devuelve otro error que no sea el rechazo del token, el bot reintenta con esperas que empiezan en 1 s y se duplican hasta 60 s, o la indicada en `retry_after` con el mismo tope. Si una respuesta no se puede entregar, el bot la descarta y sigue con el mensaje siguiente.
+
 ## Códigos de salida
 
-**Códigos de salida.** `0` es una salida normal, incluido el arranque local sin Telegram. `1` indica un fallo del registro de envíos. `2` indica una configuración incompleta o inválida. Si falla una variable de entorno, el mensaje nombra la variable y no muestra su valor. Si el perfil privado es inválido, también sale con `2` y muestra el mensaje fijo del error de dominio.
+**Códigos de salida.** `0` es una salida normal, incluido el arranque local sin Telegram y la parada con Ctrl+C. `1` indica un fallo del registro de envíos o un fallo inesperado del proceso; en este caso el mensaje es fijo y no lleva la causa. `2` indica una configuración incompleta o inválida, o que Telegram rechaza el token al leer los mensajes. Si falla una variable de entorno, el mensaje nombra la variable y no muestra su valor; si Telegram rechaza el token, el mensaje nombra `TELEGRAM_BOT_TOKEN` sin su valor. Si el perfil privado o el mapa de zonas son inválidos, también sale con `2` y muestra el mensaje fijo del error de dominio.
 
 ## Consulta de actividades
 
@@ -33,7 +48,7 @@ La llamada admite filtros opcionales, por ejemplo `find_cultural_activities(Madr
 
 El resultado indica con `agenda_was_empty` si la agenda estaba vacía. El valor es `True` cuando la fuente devuelve cero fichas y cero descartes de normalización. Si la agenda contiene fichas válidas pero ninguna coincide con la búsqueda, el valor es `False` aunque el contador de descartes sea cero.
 
-La agenda confirma el distrito, la fecha, la hora cuando consta y la gratuidad. El filtro de edad exige al menos un límite de edad compatible. En el resumen semanal, la franja `child_ages` del perfil descarta las fichas cuya edad detectada no se solapa con ella y las de edad «sin detectar»; sin `child_ages`, no se filtra por edad. El filtro de presupuesto exige un precio verificable o gratuidad confirmada. La agenda municipal actual deja sin confirmar la edad recomendada y el importe de las actividades de pago. En el resumen, la edad se detecta del texto de la ficha cuando lo dice y, si no, sale «sin detectar».
+La agenda confirma el distrito, la fecha, la hora cuando consta y la gratuidad. El filtro de edad exige al menos un límite de edad compatible. En el resumen semanal y en las respuestas del chat, la franja `child_ages` del perfil descarta las fichas cuya edad detectada no se solapa con ella y las de edad «sin detectar»; sin `child_ages`, no se filtra por edad. El filtro de presupuesto exige un precio verificable o gratuidad confirmada. La agenda municipal actual deja sin confirmar la edad recomendada y el importe de las actividades de pago. En el resumen, la edad se detecta del texto de la ficha cuando lo dice y, si no, sale «sin detectar».
 
 ## Prueba de carga del perfil
 

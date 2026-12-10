@@ -1,0 +1,19 @@
+Family Culture Bot
+Todos los derechos reservados. Consulta el fichero LICENSE.
+
+Datos de terceros
+-----------------
+El bot consulta dos conjuntos de datos abiertos del Ayuntamiento de Madrid,
+publicados bajo licencia Creative Commons Reconocimiento 4.0 (CC BY 4.0):
+
+- Agenda de eventos culturales:
+  https://datos.madrid.es/dataset/206974-0-agenda-eventos-culturales-100
+- Agenda de actividades de las bibliotecas municipales:
+  https://datos.madrid.es/dataset/206717-0-agenda-eventos-bibliotecas
+
+Licencia: https://creativecommons.org/licenses/by/4.0/
+
+Dependencias
+------------
+Las dependencias de Python (PyYAML y las herramientas de desarrollo que
+declara pyproject.toml) conservan sus propias licencias.

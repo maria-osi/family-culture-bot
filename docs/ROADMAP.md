@@ -6,7 +6,7 @@ El alcance cubre el descubrimiento y la recomendación de actividades respaldada
 
 ## Orden de entrega
 
-La aplicación arranca en local, carga el perfil piloto y selecciona actividades de la agenda municipal. La siguiente entrega es el paso 7, el resumen semanal en Telegram. Las dependencias se refieren a los pasos de esta tabla.
+La aplicación arranca en local, carga el perfil piloto y selecciona actividades de la agenda municipal. El paso 7, el resumen semanal en Telegram, está entregado. La siguiente entrega es el paso 8. Las dependencias se refieren a los pasos de esta tabla.
 
 | Paso | Tipo y título propuesto | Objetivo | Depende de | Criterio de aceptación |
 | --- | --- | --- | --- | --- |
@@ -16,17 +16,17 @@ La aplicación arranca en local, carga el perfil piloto y selecciona actividades
 | 4 | `feat` · Model family profiles and cultural activities | Definir el perfil, los filtros y la actividad normalizada. | 2, 3 | Cargar un perfil privado válido, rechazar configuraciones incoherentes y comprobar que el archivo real queda ignorado por Git. |
 | 5 | `feat` · Search trusted Madrid activity sources | Integrar primero una agenda oficial y ampliar la cobertura según lo observado en la tarea de Codex. | 1, 4 | Cada actividad conserva su enlace y procedencia. Una agenda vacía y un fallo de consulta generan resultados distintos. |
 | 6 | `feat` · Filter rank and deduplicate activities | Filtrar por fecha, zona, edad y presupuesto, deduplicar y ordenar las fichas de la agenda municipal. | 4, 5 | Las pruebas comprueban la elegibilidad con datos normalizados, la deduplicación de sesiones equivalentes y el orden estable. |
-| 7 | `feat` · Send weekly recommendations in Telegram | Entregar el resumen del viernes al chat autorizado. | 2, 6 | El envío usa `Europe/Madrid`, incluye fecha, lugar, precio, edad y enlace cuando corresponde, y los reintentos evitan repetir envíos confirmados. |
+| 7 | `feat` · Send weekly recommendations in Telegram | Entregar el resumen del viernes al chat autorizado. | 2, 6 | El envío usa `Europe/Madrid`, incluye fecha, lugar, precio, edad y enlace cuando corresponde, y los reintentos evitan repetir envíos confirmados. Los plazos de reintento constan en el [README](../README.md#configuración). |
 | 8 | `chore` · Deploy and validate the private bot | Operar el bot y comparar su resumen con el de Codex. | 7 | Completar dos viernes en paralelo y revisar cobertura, adecuación, enlaces y entrega. Si la comparación es satisfactoria, se podrá retirar la tarea de Codex. |
 | 9 | `feat` · Answer on-demand activity questions in Telegram | Añadir consultas en español con el mismo perfil y buscador. | 2, 8 | Una consulta de zona y fecha devuelve actividades verificables, solicita aclaración cuando hay ambigüedad y distingue entre una búsqueda sin coincidencias y un fallo de las fuentes. El flujo tiene una alternativa cuando Groq no está disponible. |
 
 ## Cómo funcionará el bot
 
-**Telegram Bot API.** El bot será una aplicación Python en ejecución. Para el piloto usará `getUpdates` con long polling para recibir mensajes y `sendMessage` para responder o enviar el resumen al chat privado autorizado. Solo requiere conexiones salientes. El programador activará el envío de los viernes en una hora configurable de Madrid. [Referencia de Telegram Bot API](https://core.telegram.org/bots/api).
+**Telegram Bot API.** El bot será una aplicación Python en ejecución. Para el piloto usará `getUpdates` con long polling para recibir mensajes y `sendMessage` para responder o enviar el resumen al chat privado autorizado. Solo requiere conexiones salientes. El programador activa el envío de los viernes a la hora configurable de Madrid con `WEEKLY_SEND_TIME` (por defecto 09:00). Si el bot arranca un viernes después de esa hora sin envío confirmado, envía en el arranque. [Referencia de Telegram Bot API](https://core.telegram.org/bots/api).
 
 **Fuentes de actividades.** El adaptador municipal consulta la agenda bajo demanda y devuelve fichas normalizadas con procedencia y enlace. Si la agenda está vacía, devuelve cero fichas y cero descartes. Si solo algunas entradas son inválidas, devuelve las fichas válidas y el número de descartes. Un fallo de acceso, una respuesta inválida o el descarte de todas las entradas generan un error técnico. La aplicación conserva el contador de descartes del adaptador y aplica los criterios disponibles de la [política de búsqueda](../config/search_policy.yml). La ampliación de cobertura del paso 5 permitirá comprobar la deduplicación entre fuentes.
 
-**Estado local.** En el piloto, `config/profiles.yml` conserva solo el nombre de su titular. Los filtros de consulta se usan durante la sesión. La deduplicación del catálogo se basa en los datos públicos de las actividades. El paso 7 abordará la repetición de envíos y deberá respetar el alcance del piloto, que excluye un historial personal persistente.
+**Estado local.** En el piloto, `config/profiles.yml` conserva solo el nombre de su titular. Los filtros de consulta se usan durante la sesión. La deduplicación del catálogo se basa en los datos públicos de las actividades. Como excepción acotada, el bot conserva un registro local de envíos confirmados con la fecha del viernes y una huella por ficha, durante 56 días, para no repetir envíos ni fichas. No guarda el nombre, el chat ni el texto: el bot no guarda el chat en el registro, aunque el identificador sigue en el adaptador y en el entorno mientras el proceso vive. Se suprime borrando el fichero, cuya ruta fija `DELIVERY_LOG_PATH`.
 
 ### Una pregunta en el chat
 
@@ -46,6 +46,6 @@ El resumen semanal funcionará con plantillas desde su primera versión. Si Groq
 ## Configuración privada y terceros
 
 - `config/profiles.yml` está excluido de Git. El nombre es el único dato persistente del perfil piloto y se configura en `profiles.pilot.display_name`. La autorización del chat se gestiona fuera del perfil y de Git.
-- `GROQ_API_KEY` y `TELEGRAM_BOT_TOKEN` se cargarán desde el entorno. En desarrollo pueden configurarse en `.env`, que está excluido de Git. El despliegue usará el mecanismo de secretos del alojamiento.
+- `GROQ_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `WEEKLY_SEND_TIME` y `DELIVERY_LOG_PATH` se cargan desde el entorno. En desarrollo pueden configurarse en `.env`, que está excluido de Git. El despliegue usará el mecanismo de secretos del alojamiento.
 - Para interpretar una consulta con Groq, Python reconstruirá la frase con la zona pública y fecha admitidas. Si no puede hacerlo, pedirá una reformulación o usará el intérprete local. Para redactar, enviará solo hechos autorizados de actividades públicas. La selección y verificación de fuentes se hacen en Python.
 - La prueba inicial de Groq usa ejemplos sintéticos. Antes del uso real se comprobarán las condiciones de Telegram, Groq y el alojamiento según la [política del piloto](dpia.md#piloto-personal) y el [modelo de riesgos](security.md). [Controles de datos de Groq](https://console.groq.com/docs/your-data).

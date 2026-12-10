@@ -16,18 +16,43 @@ Fuente: docs/CONSTITUTION.md, sección «Datos personales»
 
 ## Piloto personal
 
-Una sola persona adulta operará el bot para sí misma en su chat privado de Telegram. El nombre es un dato personal y el único campo persistente del perfil. El piloto excluye el alta de familias, los datos de menores, las preferencias personales adicionales y el historial de consultas o envíos.
+Una sola persona adulta operará el bot para sí misma en su chat privado de Telegram. El nombre es un dato personal y el único campo persistente del perfil. El piloto excluye el alta de familias, los datos de menores, las preferencias personales adicionales y el historial de consultas. Como excepción acotada, conserva un registro local mínimo de los envíos confirmados para no repetir fichas.
 
 | Dato y origen | Finalidad y destino | Acceso, conservación y eliminación |
 | --- | --- | --- |
 | Nombre introducido por su titular | Distinguir su perfil en `config/profiles.yml`, excluido de Git. | Su titular lo consulta y corrige. Se conserva mientras use el piloto y se retira al terminar la prueba, dejar de usarlo o decidir borrarlo. |
 | Actividades, lugares y fechas de agendas públicas | Buscar y presentar fichas verificables. El bot maneja el catálogo y Telegram recibe las fichas para entregarlas. Groq puede recibir hechos públicos seleccionados para redactar. | El bot puede conservar el catálogo separado del perfil y de los envíos por chat. Actualiza o descarta los datos al caducar. |
-| Mensaje, identificador del chat y filtros de la consulta | Telegram entrega el mensaje. El bot comprueba el chat autorizado y usa el identificador para responder. Aplica los filtros solo en esa consulta. | El bot usa esos datos en memoria durante la operación y los descarta al terminar. La configuración de acceso se gestiona fuera de Git y del perfil. La conservación en Telegram depende de las condiciones del servicio que se verifiquen. |
+| Mensaje, identificador del chat y filtros de la consulta | Telegram entrega el mensaje. El bot comprueba el chat autorizado y usa el identificador para responder. Aplica los filtros solo en esa consulta. | El bot usa esos datos en memoria durante la operación y los descarta al terminar. El resumen semanal solo lleva el chat de destino, configurado fuera de Git y del perfil, y el texto del resumen. La conservación en Telegram depende de las condiciones del servicio que se verifiquen. |
+| Fecha del viernes de cada envío confirmado y una huella por cada ficha enviada | Registro local en SQLite para no repetir envíos ni fichas. Sin ninguna otra finalidad. | Solo su titular tiene acceso: el fichero se crea con permisos de propietario y Git lo ignora. Se conserva 56 días. Cada ejecución purga lo caducado con borrado físico y el bot no hace copia de respaldo. Su titular lo suprime borrando el fichero y el bot lo recrea vacío. |
 | Frase reconstruida localmente con zona pública y expresión de fecha admitidas, o hechos públicos seleccionados | Groq recibe la frase para interpretar o los hechos para redactar. El contenido excluye el nombre, el perfil, el mensaje original, los identificadores de Telegram y los secretos. | El bot descarta la consulta al terminar. El acceso, la región, la retención y la eliminación en Groq se comprueban antes del uso real, también para los metadatos de la cuenta y la solicitud. |
 
 El alojamiento, local o externo, se evaluará según los archivos y datos en tránsito a los que pueda acceder, quién puede verlos y las condiciones de conservación y eliminación. La persona titular consultará esta política antes de usar datos reales. Si se aplica el RGPD, la persona responsable justificará la base por finalidad y completará la información exigible, incluidos los derechos y un contacto cuando corresponda.
 
 Para corregir o retirar el nombre, la persona titular editará o eliminará el archivo privado y retirará la versión anterior de cualquier ubicación bajo su control. Si existen copias, serán cifradas y de acceso restringido. Se eliminará la versión anterior cuando sea posible o se mantendrá fuera del uso activo hasta que caduque la copia, con el plazo documentado. Antes de reactivar una restauración se aplicará la corrección o retirada pendiente. Si procede aplicar derechos o bloqueo, se documentarán el alcance sobre destinatarios, la atención y el plazo aplicable.
+
+### Registro local de envíos
+
+- **Contenido:** la fecha del viernes de cada envío confirmado y una huella por ficha enviada, calculada a partir del enlace de la fuente y la fecha de inicio. No incluye el nombre, el identificador de chat, el texto del mensaje ni el token. Un envío solo se registra cuando Telegram confirma su aceptación.
+- **Fallo de la fuente:** se envía un aviso de servicio degradado, ese viernes queda confirmado sin huellas de fichas y no se reintenta ese día.
+- **Finalidad única:** no repetir un envío del mismo viernes ni fichas ya enviadas. Un cambio de información de una ficha ya enviada no provoca su reenvío.
+- **Conservación:** 56 días, definidos en un solo lugar del código. Cubren el horizonte de la agenda municipal, de modo que una ficha ya enviada no reaparece mientras sigue publicada. Una caducidad menor repetiría fichas. La purga corre en cada ejecución del envío, es un borrado físico y el bot no mantiene copia de respaldo del registro.
+- **Calificación:** es un dato personal de su titular. La huella no anonimiza, porque cualquiera puede recalcularla contra la agenda pública. Se trata bajo la exención doméstica: una sola persona adulta, para sí misma, en su chat privado, sin publicar datos personales y sin vínculo profesional o comercial.
+- **Condición de salida:** la exención se pierde si el bot sirve a más de una persona, se ofrece como servicio a otras familias o se publican datos personales. Cualquiera de esos cambios obliga a reevaluar el registro, el bloqueo previo a la supresión y el papel de Telegram.
+- **Supresión:** su titular borra el fichero. Con el fichero ausente, el bot lo recrea vacío y sigue funcionando.
+- **Bloqueo:** mientras dure la exención no se implementa el bloqueo previo a la supresión. Se reevalúa al salir de ella.
+
+> **Pendiente de la persona titular:** definir cómo bloquear el registro local antes de destruirlo si el piloto sale de la exención doméstica. El art. 32 de la LOPDGDD no fija el método.
+
+> **Pendiente de la persona titular:** confirmar la exención doméstica y la justificación de los 56 días en la revisión.
+
+### Telegram en el envío semanal
+
+- **Papel:** responsable del tratamiento independiente, con sus propios fines y medios. No actúa como encargado del bot.
+- **Datos que recibe:** el chat de destino, el texto del resumen y los metadatos técnicos de la comunicación. El resumen contiene solo datos públicos de las fichas y excluye el nombre y el perfil.
+- **Contrato de encargo:** no existe ni se prevé, porque Telegram no es encargado.
+- **Retención:** los chats de bot no tienen cifrado de extremo a extremo y Telegram conserva los mensajes según sus condiciones.
+
+> **Hueco:** verificar antes del uso real con datos reales la retención en Telegram y las transferencias internacionales, con su mecanismo de transferencia.
 
 La prueba inicial de Groq usa datos sintéticos. Si el bot no puede reconstruir la frase admitida, usa reglas locales o pide reformular la consulta. El resumen semanal y la alternativa a una redacción fallida usan plantillas.
 
@@ -45,7 +70,7 @@ Las comprobaciones de esta lista están previstas. Los recorridos documentales u
 
 ## 1. Descripción del tratamiento y sus fines en el alcance general
 
-El bot tratará el identificador necesario para mantener la conversación de Telegram, ciudad, zonas de búsqueda, edades infantiles, fechas, presupuesto, intereses e historial de actividades ya enviadas. Los datos se usarán para buscar, filtrar, ordenar y entregar recomendaciones culturales, evitar repeticiones y enviar avisos solicitados. Los perfiles y el historial se conservarán mientras estén activos y se eliminarán tras una solicitud válida o doce meses de inactividad.
+El bot tratará el identificador necesario para mantener la conversación de Telegram, ciudad, zonas de búsqueda, edades infantiles, fechas, presupuesto, intereses e historial de actividades ya enviadas. Los datos se usarán para buscar, filtrar, ordenar y entregar recomendaciones culturales, evitar repeticiones y enviar avisos solicitados. En el alcance general, los perfiles y el historial se conservarán mientras estén activos y se eliminarán tras una solicitud válida o doce meses de inactividad. El piloto personal no aplica ese plazo: su registro de envíos caduca a los 56 días y su perfil se conserva según el apartado anterior.
 
 Las fuentes de actividades son agendas públicas y verificables. Para interpretar consultas, Groq recibirá una frase de búsqueda minimizada tras una revisión local de los campos que pueden salir. Para redactar explicaciones, recibirá únicamente hechos autorizados de actividades públicas. El nombre, los identificadores de Telegram, las direcciones privadas, el perfil completo y el historial se mantienen fuera de ambas solicitudes.
 
@@ -53,7 +78,7 @@ Fuente: README.md; docs/ROADMAP.md; config/profiles.example.yml; config/search_p
 
 ## 2. Necesidad y proporcionalidad en el alcance general
 
-La finalidad exige conocer un área aproximada, la edad o franja de edad, las fechas, el presupuesto y los intereses. No necesita el nombre real del menor, su dirección exacta ni categorías especiales. El plazo propuesto es la vida activa del perfil, con eliminación automática tras doce meses de inactividad.
+La finalidad exige conocer un área aproximada, la edad o franja de edad, las fechas, el presupuesto y los intereses. No necesita el nombre real del menor, su dirección exacta ni categorías especiales. Para el bot futuro, el plazo propuesto es la vida activa del perfil, con eliminación automática tras doce meses de inactividad. El piloto conserva solo el registro de envíos, durante 56 días.
 
 > **Hueco:** determinar y documentar la base jurídica de cada tratamiento antes de recoger datos; si se elige el consentimiento, definir su prueba, retirada y, cuando corresponda, la intervención de quien ejerza la patria potestad o tutela.
 
@@ -79,7 +104,7 @@ Fuente: docs/CONSTITUTION.md; README.md; data-protection-guideline, checklist v0
 
 | Riesgo | Medida | Estado |
 | --- | --- | --- |
-| Recogida o conservación excesivas | Limitar el perfil a los campos necesarios, justificar cada campo y borrar tras doce meses de inactividad. | Pendiente de implementación |
+| Recogida o conservación excesivas | Limitar el perfil a los campos necesarios, justificar cada campo y borrar tras doce meses de inactividad en el bot futuro. El piloto purga su registro de envíos a los 56 días. | Pendiente de implementación |
 | Tratamiento de datos de menores | Dirigir el alta a una persona adulta y definir el flujo aplicable si la base jurídica es el consentimiento. | Pendiente de decidir la base jurídica |
 | Falta de información | Mostrar información básica de privacidad durante el alta y enlazar la información completa. | Pendiente de implementación |
 | Ejercicio de derechos | Crear una vía para exportar, rectificar, borrar, limitar y oponerse al tratamiento. | Pendiente de implementación |

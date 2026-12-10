@@ -1,0 +1,41 @@
+from datetime import date
+
+import pytest
+
+from family_culture_bot.domain.errors import DomainError, ErrorKind
+from family_culture_bot.domain.weekly_delivery import (
+    DELIVERY_RETENTION_DAYS,
+    find_activity_fingerprint,
+    find_retention_cutoff,
+    find_weekend_window,
+)
+
+FRIDAY = date(2026, 12, 11)
+
+
+def test_weekend_window() -> None:
+    assert find_weekend_window(FRIDAY) == (date(2026, 12, 11), date(2026, 12, 13))
+
+
+@pytest.mark.parametrize("offset", [1, 2, 3, 4, 5, 6])
+def test_weekend_window_rejects_non_friday(offset: int) -> None:
+    day = date.fromordinal(FRIDAY.toordinal() + offset)
+    with pytest.raises(DomainError) as error:
+        find_weekend_window(day)
+    assert error.value.kind is ErrorKind.VALIDATION
+
+
+def test_retention_cutoff() -> None:
+    assert DELIVERY_RETENTION_DAYS == 56
+    assert find_retention_cutoff(FRIDAY) == date(2026, 10, 16)
+
+
+def test_fingerprint_is_stable_hex_of_public_data() -> None:
+    first = find_activity_fingerprint("https://www.madrid.es/a", FRIDAY)
+    assert first == find_activity_fingerprint("https://www.madrid.es/a", FRIDAY)
+    assert len(first) == 64
+    int(first, 16)
+    assert first != find_activity_fingerprint("https://www.madrid.es/b", FRIDAY)
+    assert first != find_activity_fingerprint(
+        "https://www.madrid.es/a", date(2026, 12, 12)
+    )

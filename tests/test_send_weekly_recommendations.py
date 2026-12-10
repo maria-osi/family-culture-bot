@@ -1,0 +1,262 @@
+from dataclasses import replace
+from datetime import date, time
+
+import pytest
+
+from family_culture_bot.application.compose_weekly_digest import (
+    TELEGRAM_MESSAGE_LIMIT,
+    WeeklyDigestKind,
+    compose_weekly_digest,
+)
+from family_culture_bot.application.find_cultural_activities import (
+    ActivitySearchResult,
+    ActivitySourceError,
+    CulturalActivitySummary,
+)
+from family_culture_bot.application.send_weekly_recommendations import (
+    MessageDeliveryError,
+    WeeklyDeliveryOutcome,
+    send_weekly_recommendations,
+)
+from family_culture_bot.domain.weekly_delivery import (
+    find_activity_fingerprint,
+    find_retention_cutoff,
+)
+
+FRIDAY = date(2026, 12, 11)
+SUNDAY = date(2026, 12, 13)
+ACTIVITY = CulturalActivitySummary(
+    title="Taller ficticio",
+    venue="Centro cultural de ejemplo",
+    area="Centro",
+    start_date=FRIDAY,
+    start_time=time(10),
+    source="Ayuntamiento de Madrid",
+    source_url="https://www.madrid.es/taller-ficticio",
+)
+
+
+def make(title: str, day: date = FRIDAY) -> CulturalActivitySummary:
+    return replace(
+        ACTIVITY, title=title, start_date=day, source_url=f"https://x.es/{title}"
+    )
+
+
+def fingerprint(activity: CulturalActivitySummary) -> str:
+    return find_activity_fingerprint(activity.source_url, activity.start_date)
+
+
+class Source:
+    def __init__(self, result: ActivitySearchResult | None = None) -> None:
+        self.result = result or ActivitySearchResult((), 0)
+        self.calls = 0
+
+    def find_cultural_activities(self) -> ActivitySearchResult:
+        self.calls += 1
+        if isinstance(self.result, Exception):
+            raise self.result
+        return self.result
+
+
+class FailingSource:
+    def find_cultural_activities(self) -> ActivitySearchResult:
+        raise ActivitySourceError(cause=ValueError("secreto"))
+
+
+class Sender:
+    def __init__(self, *, fail: bool = False) -> None:
+        self.fail = fail
+        self.sent: list[str] = []
+
+    def send_message(self, text: str) -> None:
+        if self.fail:
+            raise MessageDeliveryError()
+        self.sent.append(text)
+
+
+class Log:
+    def __init__(self) -> None:
+        self.confirmed: dict[date, tuple[str, ...]] = {}
+        self.purged: list[date] = []
+        self.events: list[str] = []
+
+    def find_confirmed_delivery(self, friday: date) -> bool:
+        self.events.append("find_confirmed")
+        return friday in self.confirmed
+
+    def find_delivered_fingerprints(self) -> frozenset[str]:
+        return frozenset(f for values in self.confirmed.values() for f in values)
+
+    def record_confirmed_delivery(
+        self, friday: date, fingerprints: tuple[str, ...]
+    ) -> None:
+        self.events.append("record")
+        self.confirmed[friday] = fingerprints
+
+    def purge_expired_deliveries(self, before: date) -> None:
+        self.events.append("purge")
+        self.purged.append(before)
+
+
+def result(*activities: CulturalActivitySummary) -> ActivitySearchResult:
+    return ActivitySearchResult(tuple(activities), 0)
+
+
+def test_search_uses_weekend_window() -> None:
+    inside = (make("viernes"), make("domingo", SUNDAY))
+    outside = (
+        make("anterior", date(2026, 12, 4)),
+        make("lunes", date(2026, 12, 14)),
+    )
+    source = Source(result(*inside, *outside))
+    sender, log = Sender(), Log()
+
+    outcome = send_weekly_recommendations(source, sender, log, FRIDAY)
+
+    assert outcome is WeeklyDeliveryOutcome.ACTIVITIES
+    assert "viernes" in sender.sent[0]
+    assert "domingo" in sender.sent[0]
+    assert "anterior" not in sender.sent[0]
+    assert "lunes" not in sender.sent[0]
+    assert log.confirmed[FRIDAY] == tuple(fingerprint(a) for a in inside)
+
+
+def test_only_included_activities_are_recorded() -> None:
+    many = tuple(make(f"Taller{number}") for number in range(200))
+    sender, log = Sender(), Log()
+
+    send_weekly_recommendations(Source(result(*many)), sender, log, FRIDAY)
+
+    text = sender.sent[0]
+    recorded = log.confirmed[FRIDAY]
+    in_text = {a for a in many if a.source_url in text}
+    assert len(text) <= TELEGRAM_MESSAGE_LIMIT
+    assert 0 < len(in_text) < len(many)
+    assert set(recorded) == {fingerprint(a) for a in in_text}
+    assert len(recorded) == len(in_text)
+
+
+def test_confirmed_delivery_is_not_repeated() -> None:
+    source, sender, log = Source(result(make("a"))), Sender(), Log()
+
+    first = send_weekly_recommendations(source, sender, log, FRIDAY)
+    second = send_weekly_recommendations(source, sender, log, FRIDAY)
+
+    assert first is WeeklyDeliveryOutcome.ACTIVITIES
+    assert second is WeeklyDeliveryOutcome.ALREADY_DELIVERED
+    assert len(sender.sent) == 1
+    assert source.calls == 1
+
+
+def test_unconfirmed_delivery_is_retried() -> None:
+    source, log = Source(result(make("a"))), Log()
+
+    with pytest.raises(MessageDeliveryError):
+        send_weekly_recommendations(source, Sender(fail=True), log, FRIDAY)
+    assert log.confirmed == {}
+
+    sender = Sender()
+    outcome = send_weekly_recommendations(source, sender, log, FRIDAY)
+
+    assert outcome is WeeklyDeliveryOutcome.ACTIVITIES
+    assert len(sender.sent) == 1
+    assert FRIDAY in log.confirmed
+
+
+def test_delivered_activities_are_not_repeated() -> None:
+    sent = make("a")
+    log = Log()
+    log.confirmed[date(2026, 12, 4)] = (fingerprint(sent),)
+    changed = replace(sent, title="Titulo cambiado", venue="Otro lugar")
+    new = make("nueva")
+    sender = Sender()
+
+    outcome = send_weekly_recommendations(
+        Source(result(changed, new)), sender, log, FRIDAY
+    )
+
+    assert outcome is WeeklyDeliveryOutcome.ACTIVITIES
+    assert "Titulo cambiado" not in sender.sent[0]
+    assert "nueva" in sender.sent[0]
+    assert log.confirmed[FRIDAY] == (fingerprint(new),)
+
+
+def test_nothing_new_when_all_already_delivered() -> None:
+    sent = make("a")
+    log = Log()
+    log.confirmed[date(2026, 12, 4)] = (fingerprint(sent),)
+    sender = Sender()
+
+    outcome = send_weekly_recommendations(Source(result(sent)), sender, log, FRIDAY)
+
+    assert outcome is WeeklyDeliveryOutcome.NOTHING_NEW
+    assert sender.sent == [
+        compose_weekly_digest(WeeklyDigestKind.NOTHING_NEW, (), FRIDAY).text
+    ]
+    assert log.confirmed[FRIDAY] == ()
+
+
+def test_each_result_has_its_outcome() -> None:
+    cases = {
+        WeeklyDeliveryOutcome.EMPTY_AGENDA: Source(ActivitySearchResult((), 0)),
+        WeeklyDeliveryOutcome.NO_MATCHES: Source(
+            result(make("lunes", date(2026, 12, 14)))
+        ),
+        WeeklyDeliveryOutcome.SOURCE_FAILURE: FailingSource(),
+    }
+    texts = set()
+    for expected, source in cases.items():
+        sender = Sender()
+        assert send_weekly_recommendations(source, sender, Log(), FRIDAY) is expected
+        texts.add(sender.sent[0])
+    assert len(texts) == 3
+
+
+def test_source_failure_sends_degraded_notice() -> None:
+    sender, log = Sender(), Log()
+
+    outcome = send_weekly_recommendations(FailingSource(), sender, log, FRIDAY)
+
+    assert outcome is WeeklyDeliveryOutcome.SOURCE_FAILURE
+    assert sender.sent == [
+        compose_weekly_digest(WeeklyDigestKind.SOURCE_FAILURE, (), FRIDAY).text
+    ]
+    assert "secreto" not in sender.sent[0]
+    assert log.confirmed == {FRIDAY: ()}
+    assert send_weekly_recommendations(FailingSource(), sender, log, FRIDAY) is (
+        WeeklyDeliveryOutcome.ALREADY_DELIVERED
+    )
+
+
+def test_purges_expired_before_checking_and_records_after_sending() -> None:
+    log = Log()
+
+    send_weekly_recommendations(Source(result(make("a"))), Sender(), log, FRIDAY)
+
+    assert log.purged == [find_retention_cutoff(FRIDAY)]
+    assert log.events == ["purge", "find_confirmed", "record"]
+
+
+def test_purge_runs_even_when_already_delivered() -> None:
+    log = Log()
+    log.confirmed[FRIDAY] = ()
+
+    send_weekly_recommendations(Source(), Sender(), log, FRIDAY)
+
+    assert log.purged == [find_retention_cutoff(FRIDAY)]
+
+
+def test_non_friday_is_rejected_without_side_effects() -> None:
+    from family_culture_bot.domain.errors import DomainError
+
+    sender, log = Sender(), Log()
+    with pytest.raises(DomainError):
+        send_weekly_recommendations(Source(), sender, log, date(2026, 12, 12))
+    assert sender.sent == []
+    assert log.confirmed == {}
+
+
+def test_delivery_error_hides_cause_in_message() -> None:
+    error = MessageDeliveryError(cause=ValueError("token-secreto"))
+    assert "token-secreto" not in str(error)
+    assert isinstance(error.cause, ValueError)

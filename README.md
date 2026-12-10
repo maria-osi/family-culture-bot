@@ -6,7 +6,7 @@ Bot de Telegram para encontrar actividades culturales infantiles por zona, edad,
 
 1. El primer adaptador consulta la agenda cultural del Ayuntamiento de Madrid. La cobertura podrá ampliarse con fuentes verificables de bibliotecas, centros culturales y museos.
 2. Python filtra, deduplica y ordena las fichas municipales según los criterios disponibles. El resumen mostrará fecha, lugar, edad, precio, enlace a la fuente y detalles de inscripción cuando consten.
-3. Telegram entregará el resumen semanal mediante plantillas. El piloto descarta los datos de entrega tras cada operación.
+3. Telegram entrega el resumen semanal compuesto con plantillas. El bot no guarda el chat en el registro y conserva solo el registro local de envíos descrito en la configuración.
 4. La prueba inicial de Groq usará ejemplos sintéticos. El chatbot usará Groq para interpretar preguntas en lenguaje natural una vez verificado el flujo real. La aplicación aplicará los filtros y preparará la respuesta a partir de las actividades obtenidas.
 
 ## Configuración
@@ -15,11 +15,26 @@ El piloto guarda solo el nombre de la persona titular en `config/profiles.yml`, 
 
 El [perfil de ejemplo](config/profiles.example.yml) ilustra el alcance general con datos ficticios. Consulta la [política del piloto](docs/dpia.md#piloto-personal) para gestionar el acceso, corregir o retirar el nombre y completar las comprobaciones previas al uso real. La [política de búsqueda](config/search_policy.yml) recoge las fuentes iniciales, los campos requeridos y el orden de los criterios.
 
-Los secretos del bot se configurarán mediante variables de entorno. Para desarrollo local, el archivo `.env` está excluido de Git.
+Los secretos del bot se leen de variables de entorno. Para desarrollo local, el archivo `.env` está excluido de Git. El programa no lo carga por sí mismo: exporta sus variables en la shell antes de arrancar.
+
+| Variable | Uso |
+| --- | --- |
+| `TELEGRAM_BOT_TOKEN` | Token del bot. Obligatoria para el envío semanal. |
+| `TELEGRAM_CHAT_ID` | Entero positivo con el único chat privado autorizado. Obligatoria para el envío semanal. |
+| `WEEKLY_SEND_TIME` | Hora del envío del viernes en `Europe/Madrid`, con formato `HH:MM`. Por defecto `09:00`. |
+| `DELIVERY_LOG_PATH` | Ruta del registro local de envíos. Por defecto `data/delivery_log.db`. |
+
+**Registro de envíos.** Tras cada envío que Telegram confirma, el bot guarda en un fichero SQLite la fecha del viernes y una huella por ficha enviada. Así no repite un envío ni fichas ya enviadas. No guarda el nombre, el chat, el texto ni el token. Conserva los datos 56 días, el tiempo que cubre el horizonte de la agenda municipal, y en cada ejecución borra físicamente los caducados. El fichero tiene permisos solo para su propietario y Git ignora la ruta por defecto, `data/`. Para suprimirlo, bórralo: el bot lo recrea vacío.
+
+**Reintentos.** Telegram: hasta 3 intentos por envío ante un error transitorio (red, 429 o 5xx), con esperas de 1 s y 2 s, o la indicada en `retry_after` con un tope de 60 s. Un error permanente no se reintenta. Si el envío queda no confirmado, el programador lo vuelve a intentar cada 30 minutos el mismo viernes, hasta el final del día, y no lo prolonga a otro día.
+
+**Fallo de la fuente.** Si la agenda falla, el bot envía un aviso de servicio degradado. Ese viernes queda como confirmado, sin huellas de fichas, y no se reintenta ese día.
+
+**Códigos de salida.** `0` es una salida normal, incluido el arranque local sin Telegram. `1` indica un fallo del registro de envíos. `2` indica una configuración incompleta o inválida. Si falla una variable de entorno, el mensaje nombra la variable y no muestra su valor. Si el perfil privado es inválido, también sale con `2` y muestra el mensaje fijo del error de dominio.
 
 ## Estado
 
-La aplicación arranca en local sin conexiones de red y carga el perfil piloto bajo demanda. La siguiente entrega incorporará el resumen semanal en Telegram. Consulta la [hoja de ruta](docs/ROADMAP.md).
+Sin configuración de Telegram, la aplicación arranca en local sin conexiones de red. Con `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`, valida el perfil piloto y ejecuta el programador, que envía el resumen cada viernes y, si arranca un viernes después de la hora sin envío confirmado, envía en el arranque. El resumen cubre desde ese viernes hasta el domingo siguiente. Consulta la [hoja de ruta](docs/ROADMAP.md).
 
 La aplicación consulta la agenda municipal bajo demanda mediante el caso de uso `find_cultural_activities(MadridActivitySource())`. Cada ficha normalizada conserva la procedencia y el enlace municipal. Los datos proceden del [recurso JSON del Ayuntamiento de Madrid](https://datos.madrid.es/dataset/206974-0-agenda-eventos-culturales-100/resource/206974-0-agenda-eventos-culturales-100-json), publicado bajo licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
@@ -40,7 +55,7 @@ python -m pip install '.[dev]'
 python -m family_culture_bot
 ```
 
-El comando confirma que la base está disponible y termina con código 0. Funciona desde cualquier directorio con el entorno activo, sin archivo `.env`, credenciales ni conexiones de red.
+Sin `TELEGRAM_BOT_TOKEN` ni `TELEGRAM_CHAT_ID`, el comando confirma que la base está disponible y termina con código 0. Funciona desde cualquier directorio con el entorno activo, sin archivo `.env`, credenciales ni conexiones de red.
 
 ### Prueba de carga del perfil
 

@@ -15,7 +15,7 @@ El piloto guarda solo el nombre de la persona titular en `config/profiles.yml`, 
 
 El [perfil de ejemplo](config/profiles.example.yml) ilustra el alcance general con datos ficticios. Consulta la [política del piloto](docs/dpia.md#piloto-personal) para gestionar el acceso, corregir o retirar el nombre y completar las comprobaciones previas al uso real. La [política de búsqueda](config/search_policy.yml) recoge las fuentes iniciales, los campos requeridos y el orden de los criterios.
 
-Los secretos del bot se leen de variables de entorno. Para desarrollo local, el archivo `.env` está excluido de Git. El programa no lo carga por sí mismo: exporta sus variables en la shell antes de arrancar.
+Los secretos del bot se leen de variables de entorno. Para desarrollo local, el archivo `.env` está excluido de Git. El programa no lo carga por sí mismo: exporta sus variables en la shell antes de arrancar. El servicio local de `launchd` las carga desde un fichero fuera del repositorio con modo `600`; consulta la [guía de operación](docs/operations.md).
 
 | Variable | Uso |
 | --- | --- |
@@ -35,6 +35,8 @@ Los secretos del bot se leen de variables de entorno. Para desarrollo local, el 
 ## Estado
 
 Sin configuración de Telegram, la aplicación arranca en local sin conexiones de red. Con `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`, valida el perfil piloto y ejecuta el programador, que envía el resumen cada viernes y, si arranca un viernes después de la hora sin envío confirmado, envía en el arranque. El resumen cubre desde ese viernes hasta el domingo siguiente. Consulta la [hoja de ruta](docs/ROADMAP.md).
+
+El repositorio incluye un despliegue local como LaunchAgent de `launchd` en `deploy/launchd/`: arranca el bot al iniciar sesión y lo reinicia tras un fallo. Las variables de arriba no cambian y los códigos de salida del bot tampoco; `run-bot.sh` añade el `78` cuando falta el fichero de entorno, no tiene modo `600` o no existe el intérprete. La [guía de operación](docs/operations.md) explica la instalación, los registros, el caso del Mac suspendido y la lista de comprobación frente a Codex. La validación con envío real y la comparación de dos viernes siguen pendientes.
 
 La aplicación consulta la agenda municipal bajo demanda mediante el caso de uso `find_cultural_activities(MadridActivitySource())`. Cada ficha normalizada conserva la procedencia y el enlace municipal. Los datos proceden del [recurso JSON del Ayuntamiento de Madrid](https://datos.madrid.es/dataset/206974-0-agenda-eventos-culturales-100/resource/206974-0-agenda-eventos-culturales-100-json), publicado bajo licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 

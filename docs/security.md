@@ -11,11 +11,13 @@ El modelo de amenazas describe los componentes y las mitigaciones previstos para
 | --- | --- | --- |
 | Nombre de la única persona adulta del piloto | Archivo privado `config/profiles.yml`, excluido de Git | Distingue el perfil local. |
 | Datos técnicos de Telegram | En tránsito y en memoria durante la operación del bot | Permiten verificar el chat privado y entregar la respuesta. |
-| Token de Telegram y claves de Groq | Variables de entorno fuera de Git. El token viaja en la ruta de la petición a Telegram. | Permiten operar servicios externos y consumir sus cuotas. |
+| Token de Telegram y claves de Groq | Variables de entorno fuera de Git, cargadas desde el fichero de entorno del servicio. El token viaja en la ruta de la petición a Telegram. | Permiten operar servicios externos y consumir sus cuotas. |
 | Registro local de envíos | Fichero SQLite con permisos de propietario, ubicado por `DELIVERY_LOG_PATH` y fuera de Git | Evita repetir envíos. Su pérdida o manipulación provoca duplicados u omisiones. Contiene fechas de viernes y huellas de fichas. |
 | Catálogo normalizado de actividades | Memoria, almacenamiento y cachés del bot | Alimenta filtros, ranking y respuestas. |
 | Reglas de búsqueda y ranking | `config/search_policy.yml` | Evitan recomendaciones caducadas, duplicadas o no verificables. |
-| Código, dependencias y despliegue | Repositorio y alojamiento por elegir | Controlan el tratamiento y la disponibilidad del sistema. |
+| Fichero de entorno del servicio | Fuera del repositorio, con modo `600` (por defecto en `~/Library/Application Support/family-culture-bot/`) | Contiene el token y el chat. Solo lo leen `run-bot.sh`, que lo carga en el entorno del proceso, y `check-secrets.sh`, que busca sus valores en el repositorio y los registros sin imprimirlos. |
+| Registros del servicio | `~/Library/Logs/family-culture-bot/`, directorio con modo `700`, conservación propuesta de 56 días y purga manual | Solo los fallos de arranque y de configuración que el bot escribe en la salida de error (no tiene logging propio) y los avisos de `run-bot.sh`. Sirven para detectar incidentes y no deben contener datos personales. |
+| Código, dependencias y despliegue | Repositorio y servicio `launchd` en el Mac de la persona titular | Controlan el tratamiento y la disponibilidad del sistema. |
 
 Fuente: README.md; docs/ROADMAP.md; docs/CONSTITUTION.md, sección «Principios»; config/search_policy.yml
 
@@ -38,14 +40,14 @@ Fuente: README.md; docs/CONSTITUTION.md, sección «Datos personales»; entrevis
 | T-01 | Inyección de instrucciones desde mensajes o páginas recopiladas | Prompts, reglas y respuestas | Tratar todo contenido externo como datos, separar instrucciones del sistema, usar esquemas de salida y validar cada campo antes de mostrarlo. |
 | T-02 | Fuga de datos por las respuestas o solicitudes | Nombre, perfil y mensajes | Responder al único chat privado autorizado. Limitar el contenido enviado a Groq a una frase reconstruida con zona pública y fecha admitidas o a hechos públicos autorizados. Excluir el nombre, el mensaje original, los identificadores de Telegram y los secretos del contenido enviado. |
 | T-03 | Envenenamiento de datos | Catálogo de actividades | Priorizar fuentes oficiales, conservar procedencia, validar fechas y enlaces, deduplicar y poner en cuarentena fuentes anómalas. |
-| T-04 | Filtración de tokens o claves | Credenciales externas | Variables de entorno, exclusión de Git, rotación, permisos mínimos y escaneo de secretos. |
+| T-04 | Filtración de tokens o claves | Credenciales externas | Variables de entorno, exclusión de Git, rotación, permisos mínimos y escaneo de secretos. El plist no lleva variables de entorno, `run-bot.sh` se niega a usar un fichero de entorno sin modo `600` y `check-secrets.sh` busca el token y el chat en el repositorio y en los registros sin imprimir valores. |
 | T-05 | Acceso no autorizado al perfil | YAML privado y copias si existen | Autorización del único chat privado, cifrado en tránsito y en reposo, acceso operativo mínimo y pruebas de aislamiento. |
-| T-06 | Registros o errores con datos personales | Registros del servicio | Redacción estructurada y pruebas para excluir nombres, mensajes, identificadores y secretos. |
+| T-06 | Registros o errores con datos personales | Registros del servicio | Redacción estructurada y pruebas para excluir nombres, mensajes, identificadores y secretos. Los registros del servicio están en un directorio con modo `700`, se conservan 56 días y se purgan a mano, y `check-secrets.sh` los revisa. |
 | T-07 | Enlaces maliciosos o suplantación de fuentes | Personas usuarias | Lista de dominios fiables, validación de URL y etiqueta visible de la fuente antes de entregar el enlace. |
-| T-08 | Abuso, denegación de servicio o gasto de cuotas | Telegram, Groq y alojamiento | Límites por chat, colas, tiempos de espera, reintentos acotados (3 intentos por envío y un reintento cada 30 minutos el mismo viernes), caché, presupuestos y degradación sin generación de IA. |
-| T-09 | Dependencia comprometida o despliegue alterado | Código y servicio | Versiones fijadas, revisión de dependencias, CI, despliegues reproducibles y acceso restringido. |
+| T-08 | Abuso, denegación de servicio o gasto de cuotas | Telegram, Groq y alojamiento | Límites por chat, colas, tiempos de espera, reintentos acotados (3 intentos por envío y un reintento cada 30 minutos el mismo viernes), caché, presupuestos y degradación sin generación de IA. Con `launchd`, `ThrottleInterval` de 60 s limita los reinicios ante una configuración incompleta. |
+| T-09 | Dependencia comprometida o despliegue alterado | Código y servicio | Versiones fijadas, revisión de dependencias, CI, despliegues reproducibles y acceso restringido. El servicio es un LaunchAgent del usuario sin privilegios añadidos y `install.sh` y `uninstall.sh` solo toleran «servicio no cargado» en `bootout`; el resto de fallos de `launchctl` detiene el script. |
 | T-10 | Pérdida, corrupción o reaparición de un nombre retirado | YAML privado y copias si existen | Si se hacen copias, cifrarlas, restringir el acceso, aplicar la retirada a las copias y comprobar que la restauración no repone nombres retirados. |
-| T-11 | Fuga del token por errores, registros o trazas, incluida la ruta de la petición a Telegram | Token de Telegram | El adaptador traduce los fallos a errores propios sin token, sin identificador de chat, sin texto del resumen y sin la causa original. Los mensajes de configuración nombran la variable y no su valor, y un perfil privado inválido sale con código 2 con el mensaje fijo del error de dominio. Pruebas con un token ficticio comprueban su ausencia. |
+| T-11 | Fuga del token por errores, registros o trazas, incluida la ruta de la petición a Telegram | Token de Telegram | El adaptador traduce los fallos a errores propios sin token, sin identificador de chat, sin texto del resumen y sin la causa original. Los mensajes de configuración nombran la variable y no su valor, los scripts de `deploy/launchd/` no imprimen valores ni activan trazas, y un perfil privado inválido sale con código 2 con el mensaje fijo del error de dominio. Pruebas con un token ficticio comprueban su ausencia. |
 | T-12 | Manipulación, pérdida o lectura del fichero del registro | Registro local de envíos | Permisos solo para el propietario, exclusión de Git y contenido mínimo (fechas y huellas). Un fallo del registro detiene el envío con un error sin datos. El registro puede suprimirse borrando el fichero y el bot lo recrea vacío. |
 
 Fuente: README.md; config/search_policy.yml; docs/ROADMAP.md; docs/CONSTITUTION.md; entrevista (2026-12-04)
@@ -54,9 +56,11 @@ Fuente: README.md; config/search_policy.yml; docs/ROADMAP.md; docs/CONSTITUTION.
 
 Persisten los riesgos de datos externos incorrectos, cambios posteriores en las actividades, respuestas inesperadas del modelo, indisponibilidad de terceros y ataques desconocidos. La persona responsable del proyecto debe revisarlos antes del despliegue y después de incidentes o cambios de arquitectura.
 
+Con el servicio local persisten estos riesgos: un Mac suspendido o apagado todo el viernes pierde ese envío; quien tenga acceso físico o a la sesión del Mac puede leer el fichero de entorno y los registros; y una copia de seguridad del Mac puede incluir el fichero de entorno, por lo que hay que cifrar la copia o excluir el fichero. Se mitigan con los permisos, el cifrado del disco y la [guía de operación](operations.md).
+
 Queda un riesgo residual de duplicado: si Telegram acepta el mensaje y el bot no llega a registrarlo, o si se pierde el registro, el siguiente intento puede repetir un envío o fichas ya enviadas. Se acepta porque una repetición ocasional cuesta menos que una omisión.
 
-Para el piloto, la [DPIA](dpia.md#piloto-personal) define las comprobaciones pendientes de acceso, alojamiento y condiciones de terceros antes del uso real. Groq empieza con ejemplos sintéticos. Queda por concretar el procedimiento de incidentes y los límites operativos antes del primer despliegue.
+Para el piloto, la [DPIA](dpia.md#piloto-personal) define las comprobaciones pendientes de acceso, alojamiento y condiciones de terceros antes del uso real. Groq empieza con ejemplos sintéticos. La guía de operación recoge la revisión de registros y códigos de salida; queda por concretar el procedimiento completo de incidentes y notificación antes del primer despliegue.
 
 Fuente: entrevista (2026-12-04)
 

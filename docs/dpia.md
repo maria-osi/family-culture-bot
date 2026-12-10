@@ -26,7 +26,7 @@ Una sola persona adulta operará el bot para sí misma en su chat privado de Tel
 | Fecha del viernes de cada envío confirmado y una huella por cada ficha enviada | Registro local en SQLite para no repetir envíos ni fichas. Sin ninguna otra finalidad. | Solo su titular tiene acceso: el fichero se crea con permisos de propietario y Git lo ignora. Se conserva 56 días. Cada ejecución purga lo caducado con borrado físico y el bot no hace copia de respaldo. Su titular lo suprime borrando el fichero y el bot lo recrea vacío. |
 | Frase reconstruida localmente con zona pública y expresión de fecha admitidas, o hechos públicos seleccionados | Groq recibe la frase para interpretar o los hechos para redactar. El contenido excluye el nombre, el perfil, el mensaje original, los identificadores de Telegram y los secretos. | El bot descarta la consulta al terminar. El acceso, la región, la retención y la eliminación en Groq se comprueban antes del uso real, también para los metadatos de la cuenta y la solicitud. |
 
-El alojamiento, local o externo, se evaluará según los archivos y datos en tránsito a los que pueda acceder, quién puede verlos y las condiciones de conservación y eliminación. La persona titular consultará esta política antes de usar datos reales. Si se aplica el RGPD, la persona responsable justificará la base por finalidad y completará la información exigible, incluidos los derechos y un contacto cuando corresponda.
+El alojamiento del piloto es el Mac de la persona titular, con el bot como servicio local de `launchd` y el token y el chat en un fichero de entorno fuera del repositorio con modo `600` ([guía de operación](operations.md)); no añade proveedores. En general, el alojamiento, local o externo, se evaluará según los archivos y datos en tránsito a los que pueda acceder, quién puede verlos y las condiciones de conservación y eliminación. La persona titular consultará esta política antes de usar datos reales. Si se aplica el RGPD, la persona responsable justificará la base por finalidad y completará la información exigible, incluidos los derechos y un contacto cuando corresponda.
 
 Para corregir o retirar el nombre, la persona titular editará o eliminará el archivo privado y retirará la versión anterior de cualquier ubicación bajo su control. Si existen copias, serán cifradas y de acceso restringido. Se eliminará la versión anterior cuando sea posible o se mantendrá fuera del uso activo hasta que caduque la copia, con el plazo documentado. Antes de reactivar una restauración se aplicará la corrección o retirada pendiente. Si procede aplicar derechos o bloqueo, se documentarán el alcance sobre destinatarios, la atención y el plazo aplicable.
 
@@ -109,7 +109,7 @@ Fuente: docs/CONSTITUTION.md; README.md; data-protection-guideline, checklist v0
 | Falta de información | Mostrar información básica de privacidad durante el alta y enlazar la información completa. | Pendiente de implementación |
 | Ejercicio de derechos | Crear una vía para exportar, rectificar, borrar, limitar y oponerse al tratamiento. | Pendiente de implementación |
 | Terceros con datos excesivos | Documentar Telegram, Groq y el alojamiento. Revisar las condiciones aplicables y limitar los campos por integración. | Pendiente de revisar proveedores y configurar las integraciones |
-| Exposición o acceso no autorizado | TLS, secretos fuera de Git, acceso mínimo, cifrado del almacenamiento y registros sin datos personales. | Parcial: secretos fuera de Git ya documentado |
+| Exposición o acceso no autorizado | TLS, secretos fuera de Git, acceso mínimo, cifrado del almacenamiento y registros sin datos personales. | Parcial: secretos fuera de Git y servicio local con fichero de entorno `600` y registros en directorio `700`, documentados. Pendiente la validación con envío real |
 | Brechas | Registrar accesos e incidentes sin copiar datos personales y definir evaluación y notificación. | Pendiente de implementación |
 | Supresión y rectificación | Diseñar bloqueo con plazo y destrucción posterior cuando sea jurídicamente exigible. | Pendiente de análisis |
 | Cambio de escala o finalidad | Revisar la DPIA antes de ampliar usuarios, datos, fuentes personales o decisiones sobre personas. | Pendiente |
@@ -120,14 +120,15 @@ Fuente: docs/CONSTITUTION.md, sección «Principios»; README.md; docs/ROADMAP.m
 
 ## Registro local de trazas
 
-- **Monitoreo local de trazas:** no configurado.
-- **Dónde se guardan:** no aplica mientras no se active.
-- **Retención documentada:** no existe para trazas porque no hay una solución declarada.
-- **Ámbito y acceso:** por decidir si se activa monitoreo.
+- **Monitoreo local de trazas:** los registros de salida y error del servicio `launchd`, sin herramienta de monitoreo adicional.
+- **Dónde se guardan:** `~/Library/Logs/family-culture-bot/`, directorio con modo `700` en el Mac de la persona titular.
+- **Contenido:** el bot no tiene logging propio; solo escribe en la salida de error fallos de arranque y de configuración, sin nombre, chat, texto del resumen ni token. `check-secrets.sh` lo comprueba.
+- **Retención documentada:** 56 días propuestos, con purga manual descrita en la [guía de operación](operations.md#registros-y-conservación).
+- **Ámbito y acceso:** solo la persona titular, con la sesión del Mac.
 
 Fuente: entrevista (2026-12-04)
 
-> **Hueco:** definir contenido, ubicación, acceso y retención antes de activar cualquier registro local de trazas.
+> **Pendiente:** la primera ejecución real exige haber completado antes las comprobaciones previas de esta DPIA y ejecutar `check-secrets.sh` después para confirmar que los registros no contienen datos personales.
 
 ## Revisión
 

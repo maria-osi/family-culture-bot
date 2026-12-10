@@ -59,6 +59,13 @@ def _is_age_band(value: object) -> bool:
     return int(lower) <= int(upper)
 
 
+def _to_age_band(value: int | str) -> tuple[int, int]:
+    if type(value) is int:
+        return (value, value)
+    lower, upper = value.split("-")
+    return (int(lower), int(upper))
+
+
 def _list_of(item_is_valid: Callable[[object], bool]) -> Callable[[object], bool]:
     def is_valid(value: object) -> bool:
         return isinstance(value, list) and all(item_is_valid(item) for item in value)
@@ -167,5 +174,8 @@ class YamlProfileReader:
             home_area=home_area.strip() if home_area is not None else None,
             nearby_areas=tuple(
                 area.strip() for area in profile.get("nearby_areas", [])
+            ),
+            child_age_bands=tuple(
+                _to_age_band(band) for band in profile.get("child_ages", [])
             ),
         )

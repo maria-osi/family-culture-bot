@@ -59,6 +59,7 @@ def send_weekly_recommendations(
     *,
     home_area: str | None = None,
     nearby_areas: tuple[str, ...] = (),
+    child_age_bands: tuple[tuple[int, int], ...] = (),
 ) -> WeeklyDeliveryOutcome:
     window_start, window_end = find_delivery_window(delivery_date)
     log.purge_expired_deliveries(find_retention_cutoff(delivery_date))
@@ -71,6 +72,7 @@ def send_weekly_recommendations(
             ActivitySearchFilters(
                 start_date=window_start,
                 end_date=window_end,
+                age_bands=child_age_bands,
                 home_area=home_area,
                 nearby_areas=nearby_areas,
             ),

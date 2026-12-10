@@ -266,7 +266,9 @@ def test_main_runs_the_real_wiring_end_to_end(
     monkeypatch.setattr(
         root,
         "find_family_profile",
-        lambda reader: SimpleNamespace(home_area=None, nearby_areas=()),
+        lambda reader: SimpleNamespace(
+            home_area=None, nearby_areas=(), child_age_bands=()
+        ),
     )
     monkeypatch.setattr(root, "MadridActivitySource", Source)
     monkeypatch.setattr(root, "madrid_libraries_source", EmptySource)
@@ -317,6 +319,7 @@ class AreasSource:
                     start_time=time(10),
                     source="Ayuntamiento de Madrid",
                     source_url=f"https://www.madrid.es/{title.lower()}",
+                    min_age_years=3,
                 )
                 for title, area in (
                     ("Tercera", OTHER_AREA),

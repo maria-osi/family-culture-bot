@@ -109,6 +109,7 @@ def main(environ: Mapping[str, str] | None = None) -> int:
                 friday,
                 home_area=profile.home_area,
                 nearby_areas=profile.nearby_areas,
+                child_age_bands=profile.child_age_bands,
             ),
             send_time=send_time,
             clock=lambda: datetime.now().astimezone(),

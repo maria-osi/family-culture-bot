@@ -16,6 +16,7 @@ class ActivitySearchFilters:
     start_date: date | None = None
     end_date: date | None = None
     age_years: int | None = None
+    age_bands: tuple[tuple[int, int], ...] = ()
     max_budget_eur: Decimal | None = None
     prefer_free: bool | None = None
     home_area: str | None = None
@@ -103,6 +104,7 @@ def find_cultural_activities(
         start_date=filters.start_date,
         end_date=filters.end_date,
         age_years=filters.age_years,
+        age_bands=filters.age_bands,
         max_budget_eur=filters.max_budget_eur,
         prefer_free=filters.prefer_free,
         home_area=filters.home_area,

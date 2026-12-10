@@ -428,6 +428,53 @@ def test_digest_cut_prefers_home_then_nearby_over_the_rest() -> None:
     assert recorded[:2] == (fingerprint(home), fingerprint(nearby))
 
 
+def test_child_age_bands_keep_only_compatible_activities() -> None:
+    fits = replace(make("Encaja"), min_age_years=3)
+    older = replace(make("Mayores"), min_age_years=6, max_age_years=12)
+    teens = replace(make("Adolescentes"), min_age_years=14)
+    unknown = make("SinEdad")
+    sender, log = Sender(), Log()
+
+    outcome = send_weekly_recommendations(
+        Source(result(fits, older, teens, unknown)),
+        sender,
+        log,
+        FRIDAY,
+        child_age_bands=((3, 5),),
+    )
+
+    assert outcome is WeeklyDeliveryOutcome.ACTIVITIES
+    assert log.confirmed[FRIDAY] == (fingerprint(fits),)
+    assert "Encaja" in sender.sent[0]
+    for title in ("Mayores", "Adolescentes", "SinEdad"):
+        assert title not in sender.sent[0]
+
+
+def test_child_age_bands_without_matches_send_the_no_matches_message() -> None:
+    older = replace(make("Mayores"), min_age_years=6, max_age_years=12)
+    sender, log = Sender(), Log()
+
+    outcome = send_weekly_recommendations(
+        Source(result(older, make("SinEdad"))),
+        sender,
+        log,
+        FRIDAY,
+        child_age_bands=((3, 5),),
+    )
+
+    assert outcome is WeeklyDeliveryOutcome.NO_MATCHES
+
+
+def test_without_child_age_bands_the_weekly_send_does_not_filter_by_age() -> None:
+    older = replace(make("Mayores"), min_age_years=6, max_age_years=12)
+    unknown = make("SinEdad")
+    sender, log = Sender(), Log()
+
+    send_weekly_recommendations(Source(result(older, unknown)), sender, log, FRIDAY)
+
+    assert set(log.confirmed[FRIDAY]) == {fingerprint(older), fingerprint(unknown)}
+
+
 def test_without_areas_the_weekly_order_is_unchanged() -> None:
     first = replace(make("Primera"), area="Otra")
     second = replace(make("Segunda"), area="Centro")

@@ -6,12 +6,13 @@ from .errors import ErrorLabel, ErrorReason, domain_error
 DELIVERY_RETENTION_DAYS = 56
 
 _FRIDAY = 4
+_DELIVERY_WINDOW_DAYS = 3
 
 
-def find_weekend_window(delivery_date: date) -> tuple[date, date]:
+def find_delivery_window(delivery_date: date) -> tuple[date, date]:
     if type(delivery_date) is not date or delivery_date.weekday() != _FRIDAY:
         raise domain_error(ErrorLabel.DELIVERY_DATE, ErrorReason.INVALID)
-    return delivery_date, delivery_date + timedelta(days=2)
+    return delivery_date, delivery_date + timedelta(days=_DELIVERY_WINDOW_DAYS - 1)
 
 
 def find_activity_fingerprint(source_url: str, start_date: date) -> str:

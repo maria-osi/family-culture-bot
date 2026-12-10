@@ -135,8 +135,8 @@ def test_late_start_does_not_send_when_already_confirmed():
             return ActivitySearchResult((), 0)
 
     class Sender:
-        def send_message(self, text: str) -> None:
-            sent.append(text)
+        def send_message(self, message) -> None:
+            sent.append(message.plain_text)
 
     class Log:
         def find_confirmed_delivery(self, friday):

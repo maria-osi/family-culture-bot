@@ -6,6 +6,11 @@ from enum import Enum
 from family_culture_bot.application.find_cultural_activities import (
     CulturalActivitySummary,
 )
+from family_culture_bot.application.rich_message import (
+    RichMessage,
+    TextSpan,
+    measure_length,
+)
 
 TELEGRAM_MESSAGE_LIMIT = 4096
 
@@ -13,7 +18,15 @@ _UNCONFIRMED = "sin confirmar"
 _ELLIPSIS = "…"
 _MAX_TITLE = 120
 _MAX_VENUE = 100
-_MAX_URL = 200
+_MAX_URL = 2048
+_UNDETECTED = "sin detectar"
+_LINK_LABEL = "Más información"
+_ALLOWED_SCHEMES = ("http://", "https://")
+_DATE_SYMBOL = "📅"
+_VENUE_SYMBOL = "📍"
+_PRICE_SYMBOL = "💶"
+_AGE_SYMBOL = "👶"
+_LINK_SYMBOL = "🔗"
 
 _MONTHS = (
     "enero",
@@ -40,10 +53,9 @@ _WEEKDAYS = (
 )
 
 _FIXED_TEXTS = {
-    "NO_MATCHES": "Este fin de semana no hay actividades que coincidan con tu búsqueda.",
+    "NO_MATCHES": "Estos días no hay actividades que coincidan con tu búsqueda.",
     "NOTHING_NEW": (
-        "Este fin de semana no hay novedades: ya te envié todas las actividades "
-        "que encajan."
+        "Estos días no hay novedades: ya te envié todas las actividades que encajan."
     ),
     "EMPTY_AGENDA": "La agenda cultural no tiene actividades publicadas por ahora.",
     "SOURCE_FAILURE": (
@@ -64,8 +76,12 @@ class WeeklyDigestKind(Enum):
 @dataclass(frozen=True, slots=True)
 class WeeklyDigest:
     kind: WeeklyDigestKind
-    text: str
+    message: RichMessage
     included: tuple[CulturalActivitySummary, ...] = ()
+
+    @property
+    def text(self) -> str:
+        return self.message.plain_text
 
 
 def _truncate(value: str, limit: int) -> str:
@@ -98,31 +114,24 @@ def _format_price(activity: CulturalActivitySummary) -> str:
     return _UNCONFIRMED
 
 
-def _format_age(activity: CulturalActivitySummary) -> str:
-    minimum = activity.min_age_years
-    maximum = activity.max_age_years
-    if minimum is None and maximum is None:
-        return _UNCONFIRMED
-    if minimum is None:
-        return f"hasta {maximum} años"
-    if maximum is None:
-        return f"desde {minimum} años"
-    if minimum == maximum:
-        return f"{minimum} años"
-    return f"{minimum} a {maximum} años"
+def _is_linkable(url: str) -> bool:
+    return len(url) <= _MAX_URL and url.lower().startswith(_ALLOWED_SCHEMES)
 
 
-def _format_activity(activity: CulturalActivitySummary) -> str:
-    return "\n".join(
-        (
-            _truncate(activity.title, _MAX_TITLE),
-            f"Fecha: {_format_when(activity)}",
-            f"Lugar: {_truncate(activity.venue, _MAX_VENUE)}",
-            f"Precio: {_format_price(activity)}",
-            f"Edad: {_format_age(activity)}",
-            f"Fuente: {_truncate(activity.source_url, _MAX_URL)}",
-        )
-    )
+def _activity_spans(activity: CulturalActivitySummary) -> tuple[TextSpan, ...]:
+    spans = [
+        TextSpan(_truncate(activity.title, _MAX_TITLE), bold=True),
+        TextSpan(
+            f"\n{_DATE_SYMBOL} {_format_when(activity)}"
+            f"\n{_VENUE_SYMBOL} {_truncate(activity.venue, _MAX_VENUE)}"
+            f"\n{_PRICE_SYMBOL} {_format_price(activity)}"
+            f"\n{_AGE_SYMBOL} {_UNDETECTED}"
+        ),
+    ]
+    if _is_linkable(activity.source_url):
+        spans.append(TextSpan(f"\n{_LINK_SYMBOL} "))
+        spans.append(TextSpan(_LINK_LABEL, url=activity.source_url))
+    return tuple(spans)
 
 
 def compose_weekly_digest(
@@ -131,16 +140,21 @@ def compose_weekly_digest(
     delivery_date: date,
 ) -> WeeklyDigest:
     if kind is not WeeklyDigestKind.ACTIVITIES:
-        return WeeklyDigest(kind, _FIXED_TEXTS[kind.value])
+        return WeeklyDigest(kind, RichMessage((TextSpan(_FIXED_TEXTS[kind.value]),)))
     if not activities:
         raise ValueError("Un resumen con fichas necesita al menos una ficha.")
 
-    text = f"Actividades para el fin de semana del {_format_date(delivery_date)}:"
+    spans: tuple[TextSpan, ...] = (
+        TextSpan(
+            f"Actividades desde el {_format_date(delivery_date)}:",
+            bold=True,
+        ),
+    )
     included: list[CulturalActivitySummary] = []
     for activity in activities:
-        candidate = text + "\n\n" + _format_activity(activity)
-        if len(candidate) > TELEGRAM_MESSAGE_LIMIT:
+        candidate = spans + (TextSpan("\n\n"),) + _activity_spans(activity)
+        if measure_length(RichMessage(candidate).plain_text) > TELEGRAM_MESSAGE_LIMIT:
             break
-        text = candidate
+        spans = candidate
         included.append(activity)
-    return WeeklyDigest(kind, text, tuple(included))
+    return WeeklyDigest(kind, RichMessage(spans), tuple(included))

@@ -8,7 +8,7 @@ profiles:
       - Retiro
       - Arganzuela
     child_ages:
-      - 6
+      - "3-5"
     search_radius_km: 8
     lookahead_days: 30
     budget:

@@ -53,7 +53,12 @@ def test_returns_selected_summaries_and_source_rejected_count() -> None:
             activities=(
                 ACTIVITY,
                 replace(ACTIVITY, title="Otro distrito", area="Retiro"),
-                replace(ACTIVITY, title="Sin solapamiento", end_date=None),
+                replace(
+                    ACTIVITY,
+                    title="Fuera de ventana por antes",
+                    start_date=date(2026, 12, 11),
+                    end_date=None,
+                ),
                 replace(
                     ACTIVITY,
                     title="Fuera de ventana",
@@ -69,7 +74,7 @@ def test_returns_selected_summaries_and_source_rejected_count() -> None:
     )
     filters = ActivitySearchFilters(
         areas=(" centro ",),
-        start_date=NEXT_DAY,
+        start_date=REFERENCE_DAY,
         end_date=NEXT_DAY,
         age_years=6,
         max_budget_eur=Decimal("4.50"),
@@ -156,3 +161,36 @@ def test_accepts_source_as_the_only_argument() -> None:
     assert find_cultural_activities(agenda) == ActivitySearchResult(
         (future_activity,), 0
     )
+
+
+def test_only_dates_inside_window_are_kept() -> None:
+    link = "https://www.madrid.es/misma-actividad"
+    entries = [
+        {
+            "title": "Taller repetido",
+            "dtstart": f"2026-12-{day} 00:00:00",
+            "event-location": "Centro cultural de ejemplo",
+            "address": {
+                "district": {
+                    "@id": "https://datos.madrid.es/territorio/Distrito/Centro"
+                }
+            },
+            "link": link,
+            "free": 1,
+        }
+        for day in ("05", "12", "21")
+    ]
+    payload = json.dumps({"@graph": entries}).encode()
+    filters = ActivitySearchFilters(
+        start_date=date(2026, 12, 11), end_date=date(2026, 12, 13)
+    )
+
+    result = find_cultural_activities(
+        MadridActivitySource(lambda: payload),
+        filters,
+        reference_date=date(2026, 12, 11),
+    )
+
+    assert [(a.source_url, a.start_date) for a in result.activities] == [
+        (link, date(2026, 12, 12))
+    ]

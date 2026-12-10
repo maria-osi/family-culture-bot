@@ -13,6 +13,9 @@ REFERENCE_DAY = date(2026, 12, 12)
 PREVIOUS_DAY = date(2026, 12, 11)
 NEXT_DAY = date(2026, 12, 13)
 LATER_DAY = date(2026, 12, 14)
+WINDOW_START = date(2026, 12, 11)
+WINDOW_END = date(2026, 12, 13)
+WINDOW = {"start_date": WINDOW_START, "end_date": WINDOW_END}
 ACTIVITY = CulturalActivity(
     title="Taller de papel",
     start_date=REFERENCE_DAY,
@@ -34,7 +37,11 @@ ACTIVITY = CulturalActivity(
         ({}, {"start_date": NEXT_DAY}, False),
         ({"start_date": NEXT_DAY}, {"end_date": NEXT_DAY}, True),
         ({"start_date": LATER_DAY}, {"end_date": NEXT_DAY}, False),
-        ({"end_date": LATER_DAY}, {"start_date": NEXT_DAY, "end_date": NEXT_DAY}, True),
+        (
+            {"start_date": NEXT_DAY},
+            {"start_date": NEXT_DAY, "end_date": NEXT_DAY},
+            True,
+        ),
         ({}, {"end_date": PREVIOUS_DAY}, False),
         ({"start_date": PREVIOUS_DAY}, {"start_date": PREVIOUS_DAY}, False),
         ({"min_age_years": 6, "max_age_years": 10}, {"age_years": 6}, True),
@@ -69,21 +76,23 @@ def test_selects_compatible_activities(
 def test_combines_filters_for_a_mixed_agenda() -> None:
     compatible = replace(
         ACTIVITY,
-        start_date=PREVIOUS_DAY,
+        start_date=REFERENCE_DAY,
         end_date=NEXT_DAY,
         min_age_years=6,
         price_eur=Decimal("4.50"),
     )
     activities = (
         replace(compatible, title="Otro distrito", area="Centro"),
-        replace(compatible, title="Caducada", end_date=PREVIOUS_DAY),
+        replace(
+            compatible, title="Caducada", start_date=PREVIOUS_DAY, end_date=PREVIOUS_DAY
+        ),
         compatible,
         replace(compatible, title="Otra edad", min_age_years=7),
         replace(compatible, title="Sobre presupuesto", price_eur=Decimal("4.51")),
     )
     filters = SearchFilters(
         areas=("Villa de Vallecas",),
-        start_date=NEXT_DAY,
+        start_date=REFERENCE_DAY,
         end_date=NEXT_DAY,
         age_years=6,
         max_budget_eur=Decimal("4.50"),
@@ -258,3 +267,84 @@ def test_selects_an_eligible_representative_before_deduplicating() -> None:
         SearchFilters(max_budget_eur=Decimal(0)),
         reference_date=REFERENCE_DAY,
     ) == (eligible,)
+
+
+@pytest.mark.parametrize(
+    ("activity_fields", "eligible"),
+    [
+        ({"start_date": date(2026, 7, 7), "end_date": date(2027, 1, 20)}, False),
+        ({"start_date": date(2026, 12, 10)}, False),
+        ({"start_date": date(2026, 12, 14)}, False),
+        ({"start_date": date(2026, 12, 12)}, True),
+        ({"start_date": date(2026, 12, 12), "end_date": date(2027, 1, 20)}, True),
+        ({"start_date": WINDOW_START}, True),
+        ({"start_date": WINDOW_END}, True),
+        ({"start_date": date(2026, 12, 10), "end_date": WINDOW_START}, False),
+        ({"start_date": date(2026, 12, 10), "end_date": WINDOW_END}, False),
+    ],
+)
+def test_window_requires_occurrence_inside_window(
+    activity_fields: dict[str, object], eligible: bool
+) -> None:
+    activity = replace(ACTIVITY, **activity_fields)
+
+    selected = select_cultural_activities(
+        (activity,), SearchFilters(**WINDOW), reference_date=WINDOW_START
+    )
+
+    assert selected == ((activity,) if eligible else ())
+
+
+@pytest.mark.parametrize(
+    ("activity_fields", "filter_fields", "eligible"),
+    [
+        (
+            {"start_date": date(2026, 12, 10), "end_date": WINDOW_START},
+            {"start_date": WINDOW_START},
+            True,
+        ),
+        (
+            {"start_date": date(2026, 12, 10), "end_date": date(2026, 12, 10)},
+            {"start_date": WINDOW_START},
+            False,
+        ),
+        (
+            {"start_date": date(2026, 12, 12), "end_date": date(2027, 1, 20)},
+            {"end_date": WINDOW_END},
+            True,
+        ),
+        (
+            {"start_date": date(2026, 12, 14)},
+            {"end_date": WINDOW_END},
+            False,
+        ),
+    ],
+)
+def test_single_ended_window_keeps_overlap(
+    activity_fields: dict[str, object], filter_fields: dict[str, object], eligible: bool
+) -> None:
+    activity = replace(ACTIVITY, **activity_fields)
+
+    selected = select_cultural_activities(
+        (activity,), SearchFilters(**filter_fields), reference_date=WINDOW_START
+    )
+
+    assert selected == ((activity,) if eligible else ())
+
+
+def test_ongoing_activity_is_not_expired_without_window() -> None:
+    ongoing = replace(
+        ACTIVITY, start_date=date(2026, 12, 11), end_date=date(2026, 12, 13)
+    )
+    expired = replace(
+        ACTIVITY,
+        title="Caducada",
+        start_date=date(2026, 12, 9),
+        end_date=date(2026, 12, 11),
+    )
+
+    selected = select_cultural_activities(
+        (ongoing, expired), SearchFilters(), reference_date=date(2026, 12, 12)
+    )
+
+    assert selected == (ongoing,)

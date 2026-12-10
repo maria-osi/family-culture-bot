@@ -12,10 +12,11 @@ from family_culture_bot.application.find_cultural_activities import (
     ActivitySourceError,
     find_cultural_activities,
 )
+from family_culture_bot.application.rich_message import RichMessage
 from family_culture_bot.domain.weekly_delivery import (
     find_activity_fingerprint,
+    find_delivery_window,
     find_retention_cutoff,
-    find_weekend_window,
 )
 
 
@@ -26,7 +27,7 @@ class MessageDeliveryError(RuntimeError):
 
 
 class MessageSender(Protocol):
-    def send_message(self, text: str) -> None: ...
+    def send_message(self, message: RichMessage) -> None: ...
 
 
 class DeliveryLog(Protocol):
@@ -56,7 +57,7 @@ def send_weekly_recommendations(
     log: DeliveryLog,
     delivery_date: date,
 ) -> WeeklyDeliveryOutcome:
-    window_start, window_end = find_weekend_window(delivery_date)
+    window_start, window_end = find_delivery_window(delivery_date)
     log.purge_expired_deliveries(find_retention_cutoff(delivery_date))
     if log.find_confirmed_delivery(delivery_date):
         return WeeklyDeliveryOutcome.ALREADY_DELIVERED
@@ -88,7 +89,7 @@ def send_weekly_recommendations(
             kind = WeeklyDigestKind.NO_MATCHES
 
     digest = compose_weekly_digest(kind, activities, delivery_date)
-    sender.send_message(digest.text)
+    sender.send_message(digest.message)
     log.record_confirmed_delivery(
         delivery_date,
         tuple(

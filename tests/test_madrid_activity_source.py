@@ -5,6 +5,7 @@ from traceback import format_exception
 import pytest
 
 from family_culture_bot.application.find_cultural_activities import (
+    ActivitySearchFilters,
     ActivitySearchResult,
     ActivitySourceError,
     CulturalActivitySummary,
@@ -84,3 +85,31 @@ def test_reports_madrid_source_failure(response: bytes | TimeoutError) -> None:
     assert caught.value.cause is not None
     assert "detalle-sintetico" not in str(caught.value)
     assert "detalle-sintetico" not in "".join(format_exception(caught.value))
+
+
+def test_keeps_date_range_and_search_excludes_started_series() -> None:
+    event = {
+        "title": "Serie ficticia",
+        "dtstart": "2026-07-07 00:00:00",
+        "dtend": "2027-01-20 00:00:00",
+        "event-location": "Centro cultural de ejemplo",
+        "address": {
+            "district": {"@id": "https://datos.madrid.es/territorio/Distrito/Centro"}
+        },
+        "link": "https://www.madrid.es/serie-ficticia",
+        "free": 1,
+    }
+    payload = json.dumps({"@graph": [event]}).encode()
+    source = MadridActivitySource(lambda: payload)
+    window = ActivitySearchFilters(
+        start_date=date(2026, 12, 11), end_date=date(2026, 12, 13)
+    )
+
+    kept = find_cultural_activities(source, reference_date=date(2026, 7, 7))
+    searched = find_cultural_activities(
+        source, window, reference_date=date(2026, 12, 11)
+    )
+
+    assert kept.activities[0].start_date == date(2026, 7, 7)
+    assert kept.activities[0].end_date == date(2027, 1, 20)
+    assert searched.activities == ()

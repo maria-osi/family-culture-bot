@@ -4,6 +4,9 @@ from pathlib import Path
 import pytest
 
 from family_culture_bot import __main__ as root
+from family_culture_bot.application.find_family_profile import (
+    find_family_profile as real_find_family_profile,
+)
 from family_culture_bot.domain.errors import ErrorLabel, ErrorReason, domain_error
 from family_culture_bot.infrastructure.sqlite.delivery_log import DeliveryLogError
 
@@ -228,3 +231,83 @@ def test_keyboard_interrupt_exits_with_0(
     monkeypatch.setattr(root, "run_weekly_schedule", interrupted)
 
     assert root.main(complete()) == 0
+
+
+EXAMPLE_PROFILE = Path(__file__).parent.parent / "config" / "profiles.example.yml"
+AREA = "Valdebebas"
+BAND = "3-5"
+PRIVATE_PROFILE = f"""profiles:
+  clave_ficticia:
+    display_name: Titular ficticio
+    city: Madrid
+    home_area: {AREA}
+    nearby_areas:
+      - {AREA}
+    child_ages:
+      - "{BAND}"
+    search_radius_km: 8
+"""
+
+
+def use_real_profile_reader(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, document: str
+) -> None:
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "profiles.yml").write_text(document, encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(root, "find_family_profile", real_find_family_profile)
+
+
+def test_main_starts_with_the_documented_profile_structure(
+    recorder: Recorder,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    use_real_profile_reader(
+        monkeypatch, tmp_path, EXAMPLE_PROFILE.read_text(encoding="utf-8")
+    )
+
+    code = root.main(complete())
+
+    assert code == 0
+    assert capsys.readouterr().err == ""
+    assert recorder.built.count("schedule") == 1
+
+
+def test_main_does_not_emit_profile_area_or_ages(
+    recorder: Recorder,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    use_real_profile_reader(monkeypatch, tmp_path, PRIVATE_PROFILE)
+    caplog.set_level("DEBUG")
+
+    code = root.main(complete(DELIVERY_LOG_PATH=str(tmp_path / "log.db")))
+    assert recorder.schedule is not None
+    recorder.schedule["deliver"](FRIDAY)
+
+    captured = capsys.readouterr()
+    received = repr(
+        (
+            recorder.built,
+            recorder.sender_args,
+            recorder.log_path,
+            recorder.sent_with,
+            {k: v for k, v in recorder.schedule.items() if k != "deliver"},
+        )
+    )
+    written = "".join(
+        path.read_bytes().decode("utf-8", "replace")
+        for path in tmp_path.rglob("*")
+        if path.is_file() and path.name != "profiles.yml"
+    )
+    assert code == 0
+    for private in (AREA, BAND):
+        assert private not in captured.out
+        assert private not in captured.err
+        assert private not in caplog.text
+        assert private not in received
+        assert private not in written

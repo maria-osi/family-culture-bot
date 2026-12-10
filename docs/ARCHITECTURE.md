@@ -25,7 +25,7 @@ Los datos que cruzan fronteras se transforman en contratos explícitos. Las enti
 | --- | --- | --- |
 | `presentation/telegram/` | Entrada de Telegram | La biblioteca se decidirá al integrar Telegram. El piloto usará long polling. |
 | `presentation/schedule/` | Entrada del programador | Bucle propio con reloj y espera inyectados, sin dependencias nuevas. Dispara el envío los viernes a la hora configurada en `Europe/Madrid`. |
-| `infrastructure/telegram/` | Salida de Telegram | `http.client` de la biblioteca estándar y solo `sendMessage`. Sin biblioteca de Telegram. |
+| `infrastructure/telegram/` | Salida de Telegram | `http.client` de la biblioteca estándar y solo `sendMessage`. Sin biblioteca de Telegram. Traduce el mensaje neutro `RichMessage` de `application/` a HTML de Telegram. |
 
 ## Intensidad y organización
 

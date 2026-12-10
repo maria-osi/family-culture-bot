@@ -1,3 +1,4 @@
+import json
 from dataclasses import replace
 from datetime import date, time
 
@@ -13,6 +14,7 @@ from family_culture_bot.application.find_cultural_activities import (
     ActivitySourceError,
     CulturalActivitySummary,
 )
+from family_culture_bot.application.rich_message import RichMessage, measure_length
 from family_culture_bot.application.send_weekly_recommendations import (
     MessageDeliveryError,
     WeeklyDeliveryOutcome,
@@ -21,6 +23,9 @@ from family_culture_bot.application.send_weekly_recommendations import (
 from family_culture_bot.domain.weekly_delivery import (
     find_activity_fingerprint,
     find_retention_cutoff,
+)
+from family_culture_bot.infrastructure.sources.madrid_activity_source import (
+    MadridActivitySource,
 )
 
 FRIDAY = date(2026, 12, 11)
@@ -68,10 +73,10 @@ class Sender:
         self.fail = fail
         self.sent: list[str] = []
 
-    def send_message(self, text: str) -> None:
+    def send_message(self, message: RichMessage) -> None:
         if self.fail:
             raise MessageDeliveryError()
-        self.sent.append(text)
+        self.sent.append(message.plain_text)
 
 
 class Log:
@@ -102,11 +107,11 @@ def result(*activities: CulturalActivitySummary) -> ActivitySearchResult:
     return ActivitySearchResult(tuple(activities), 0)
 
 
-def test_search_uses_weekend_window() -> None:
+def test_search_uses_delivery_window() -> None:
     inside = (make("viernes"), make("domingo", SUNDAY))
     outside = (
         make("anterior", date(2026, 12, 4)),
-        make("lunes", date(2026, 12, 14)),
+        make("lunes", date(2026, 12, 21)),
     )
     source = Source(result(*inside, *outside))
     sender, log = Sender(), Log()
@@ -129,8 +134,8 @@ def test_only_included_activities_are_recorded() -> None:
 
     text = sender.sent[0]
     recorded = log.confirmed[FRIDAY]
-    in_text = {a for a in many if a.source_url in text}
-    assert len(text) <= TELEGRAM_MESSAGE_LIMIT
+    in_text = {a for a in many if a.title + "\n" in text}
+    assert measure_length(text) <= TELEGRAM_MESSAGE_LIMIT
     assert 0 < len(in_text) < len(many)
     assert set(recorded) == {fingerprint(a) for a in in_text}
     assert len(recorded) == len(in_text)
@@ -200,7 +205,7 @@ def test_each_result_has_its_outcome() -> None:
     cases = {
         WeeklyDeliveryOutcome.EMPTY_AGENDA: Source(ActivitySearchResult((), 0)),
         WeeklyDeliveryOutcome.NO_MATCHES: Source(
-            result(make("lunes", date(2026, 12, 14)))
+            result(make("lunes", date(2026, 12, 21)))
         ),
         WeeklyDeliveryOutcome.SOURCE_FAILURE: FailingSource(),
     }
@@ -260,3 +265,120 @@ def test_delivery_error_hides_cause_in_message() -> None:
     error = MessageDeliveryError(cause=ValueError("token-secreto"))
     assert "token-secreto" not in str(error)
     assert isinstance(error.cause, ValueError)
+
+
+def test_fingerprints_do_not_depend_on_message_format() -> None:
+    activities = (make("a"), make("b", SUNDAY))
+    sender, log = Sender(), Log()
+
+    send_weekly_recommendations(Source(result(*activities)), sender, log, FRIDAY)
+
+    expected = tuple(
+        find_activity_fingerprint(a.source_url, a.start_date) for a in activities
+    )
+    assert log.confirmed[FRIDAY] == expected
+    assert expected == tuple(fingerprint(a) for a in activities)
+    for value in log.confirmed[FRIDAY]:
+        assert value not in sender.sent[0]
+        assert "Taller" not in value and "Más información" not in value
+    reformatted = tuple(
+        replace(a, venue="Otro lugar", title="Otro") for a in activities
+    )
+    other_log = Log()
+    send_weekly_recommendations(
+        Source(result(*reformatted)), Sender(), other_log, FRIDAY
+    )
+    assert other_log.confirmed[FRIDAY] == expected
+
+
+def test_sender_receives_rich_message_from_digest() -> None:
+    received: list[object] = []
+
+    class Capturing:
+        def send_message(self, message: RichMessage) -> None:
+            received.append(message)
+
+    send_weekly_recommendations(Source(result(make("a"))), Capturing(), Log(), FRIDAY)
+
+    assert isinstance(received[0], RichMessage)
+    assert any(span.bold for span in received[0].spans)
+
+
+def madrid_source(*events: dict[str, str]) -> MadridActivitySource:
+    entries = [
+        {
+            "event-location": "Centro cultural de ejemplo",
+            "address": {
+                "district": {
+                    "@id": "https://datos.madrid.es/territorio/Distrito/Centro"
+                }
+            },
+            "free": 1,
+            **event,
+        }
+        for event in events
+    ]
+    payload = json.dumps({"@graph": entries}).encode()
+    return MadridActivitySource(lambda: payload)
+
+
+def test_series_started_before_window_is_excluded() -> None:
+    source = madrid_source(
+        {
+            "title": "Serie ficticia",
+            "dtstart": "2026-07-07 00:00:00",
+            "dtend": "2027-01-20 00:00:00",
+            "link": "https://www.madrid.es/serie-ficticia",
+        }
+    )
+    sender, log = Sender(), Log()
+
+    outcome = send_weekly_recommendations(source, sender, log, FRIDAY)
+
+    assert outcome is WeeklyDeliveryOutcome.NO_MATCHES
+    assert "Serie ficticia" not in sender.sent[0]
+    assert log.confirmed[FRIDAY] == ()
+
+
+def test_only_window_dates_are_shown() -> None:
+    def event(title: str, start: str, end: str | None = None) -> dict[str, str]:
+        fields = {
+            "title": title,
+            "dtstart": f"{start} 00:00:00",
+            "link": f"https://www.madrid.es/{title}",
+        }
+        return {**fields, "dtend": f"{end} 00:00:00"} if end else fields
+
+    source = madrid_source(
+        event("Sabado", "2026-12-12"),
+        event("Domingo", "2026-12-13", "2027-01-20"),
+        event("Jueves", "2026-12-10"),
+        event("Lunes", "2026-12-14"),
+    )
+    sender, log = Sender(), Log()
+
+    send_weekly_recommendations(source, sender, log, FRIDAY)
+
+    text = sender.sent[0]
+    assert "sábado 12 de diciembre" in text and "Sabado" in text
+    assert "domingo 13 de diciembre" in text and "Domingo" in text
+    assert "Jueves" not in text and "Lunes" not in text
+    assert len(log.confirmed[FRIDAY]) == 2
+
+
+def test_repeated_link_records_only_dates_inside_window() -> None:
+    link = "https://www.madrid.es/misma-actividad"
+    source = madrid_source(
+        *(
+            {"title": "Repetida", "dtstart": f"2026-12-{day} 00:00:00", "link": link}
+            for day in ("05", "12", "21")
+        )
+    )
+    sender, log = Sender(), Log()
+
+    send_weekly_recommendations(source, sender, log, FRIDAY)
+
+    assert log.confirmed[FRIDAY] == (
+        find_activity_fingerprint(link, date(2026, 12, 12)),
+    )
+    assert "sábado 12 de diciembre" in sender.sent[0]

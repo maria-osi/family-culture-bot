@@ -27,6 +27,16 @@ def _matches_age(activity: CulturalActivity, age: int) -> bool:
     )
 
 
+def _is_in_period(
+    activity: CulturalActivity, filters: SearchFilters, earliest_end: date
+) -> bool:
+    if filters.start_date is not None and filters.end_date is not None:
+        return earliest_end <= activity.start_date <= filters.end_date
+    if (activity.end_date or activity.start_date) < earliest_end:
+        return False
+    return filters.end_date is None or activity.start_date <= filters.end_date
+
+
 def _is_eligible(
     activity: CulturalActivity,
     filters: SearchFilters,
@@ -35,9 +45,7 @@ def _is_eligible(
 ) -> bool:
     if areas and _normalized_text(activity.area) not in areas:
         return False
-    if (activity.end_date or activity.start_date) < earliest_end:
-        return False
-    if filters.end_date is not None and activity.start_date > filters.end_date:
+    if not _is_in_period(activity, filters, earliest_end):
         return False
     if filters.age_years is not None and not _matches_age(activity, filters.age_years):
         return False

@@ -14,21 +14,27 @@ from family_culture_bot.domain.detect_recommended_age import detect_recommended_
 from family_culture_bot.domain.models import CulturalActivity
 
 _AGENDA_HOST = "datos.madrid.es"
-_AGENDA_PATH = (
+_CITY_AGENDA_PATH = (
     "/dataset/206974-0-agenda-eventos-culturales-100"
     "/resource/206974-0-agenda-eventos-culturales-100-json"
     "/download/206974-0-agenda-eventos-culturales-100-json.json"
 )
+_LIBRARIES_AGENDA_PATH = (
+    "/dataset/206717-0-agenda-eventos-bibliotecas"
+    "/resource/206717-1-agenda-eventos-bibliotecas-json"
+    "/download/206717-0-agenda-eventos-bibliotecas.json"
+)
 _ACTIVITY_HOST = "www.madrid.es"
-_SOURCE_NAME = "Ayuntamiento de Madrid"
+_CITY_SOURCE_NAME = "Ayuntamiento de Madrid"
+_LIBRARIES_SOURCE_NAME = "Bibliotecas Municipales de Madrid"
 _TIMEOUT_SECONDS = 10
 _MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 
 
-def _download_madrid_agenda() -> bytes:
+def _download_madrid_agenda(path: str) -> bytes:
     connection = HTTPSConnection(_AGENDA_HOST, timeout=_TIMEOUT_SECONDS)
     try:
-        connection.request("GET", _AGENDA_PATH, headers={"Accept": "application/json"})
+        connection.request("GET", path, headers={"Accept": "application/json"})
         with connection.getresponse() as response:
             if response.status != HTTPStatus.OK:
                 raise HTTPException(f"La agenda respondió con HTTP {response.status}.")
@@ -103,7 +109,7 @@ def _municipal_link(value: object) -> str:
     return link
 
 
-def _activity_summary(entry: object) -> CulturalActivitySummary:
+def _activity_summary(entry: object, source_name: str) -> CulturalActivitySummary:
     event = _agenda_object(entry)
     start_date = _local_date(event.get("dtstart"))
     free = event.get("free")
@@ -117,7 +123,7 @@ def _activity_summary(entry: object) -> CulturalActivitySummary:
         start_date=start_date,
         venue=_required_text(event.get("event-location")),
         area=_district(event.get("address")),
-        source=_SOURCE_NAME,
+        source=source_name,
         source_url=_municipal_link(event.get("link")),
         end_date=_end_date(event.get("dtend"), start_date),
         start_time=_start_time(event.get("time")),
@@ -145,10 +151,23 @@ def _reject_json_constant(_: str) -> None:
 
 
 class MadridActivitySource:
+    """Agenda del portal de datos abiertos del Ayuntamiento de Madrid.
+
+    Todas las agendas del portal comparten estructura. Cada instancia consulta una
+    y etiqueta sus fichas con el nombre de su procedencia.
+    """
+
     def __init__(
-        self, download_agenda: Callable[[], bytes] = _download_madrid_agenda
+        self,
+        download_agenda: Callable[[], bytes] | None = None,
+        *,
+        agenda_path: str = _CITY_AGENDA_PATH,
+        source_name: str = _CITY_SOURCE_NAME,
     ) -> None:
-        self._download_agenda = download_agenda
+        self._download_agenda = download_agenda or (
+            lambda: _download_madrid_agenda(agenda_path)
+        )
+        self._source_name = source_name
 
     def find_cultural_activities(self) -> ActivitySearchResult:
         try:
@@ -169,7 +188,7 @@ class MadridActivitySource:
         last_rejection = None
         for entry in entries:
             try:
-                activities.append(_activity_summary(entry))
+                activities.append(_activity_summary(entry, self._source_name))
             except (TypeError, ValueError) as cause:
                 rejected_count += 1
                 last_rejection = cause
@@ -177,3 +196,13 @@ class MadridActivitySource:
         if entries and not activities:
             raise ActivitySourceError(cause=last_rejection) from None
         return ActivitySearchResult(tuple(activities), rejected_count)
+
+
+def madrid_libraries_source(
+    download_agenda: Callable[[], bytes] | None = None,
+) -> MadridActivitySource:
+    return MadridActivitySource(
+        download_agenda,
+        agenda_path=_LIBRARIES_AGENDA_PATH,
+        source_name=_LIBRARIES_SOURCE_NAME,
+    )

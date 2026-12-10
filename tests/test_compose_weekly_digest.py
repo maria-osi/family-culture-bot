@@ -257,3 +257,40 @@ def test_message_never_mentions_weekend() -> None:
         digest = compose_weekly_digest(kind, activities, FRIDAY)
 
         assert "fin de semana" not in digest.text.lower()
+
+
+def test_digest_warns_when_a_source_failed() -> None:
+    digest = compose_weekly_digest(
+        WeeklyDigestKind.ACTIVITIES, (ACTIVITY,), FRIDAY, partial_failure=True
+    )
+
+    assert digest.included == (ACTIVITY,)
+    assert digest.text.endswith("puede faltar alguna actividad.")
+    assert "Aviso" in digest.text
+
+
+def test_fixed_digests_also_carry_the_warning() -> None:
+    digest = compose_weekly_digest(
+        WeeklyDigestKind.NO_MATCHES, (), FRIDAY, partial_failure=True
+    )
+
+    assert "Aviso" in digest.text
+
+
+def test_total_source_failure_has_no_extra_warning() -> None:
+    digest = compose_weekly_digest(
+        WeeklyDigestKind.SOURCE_FAILURE, (), FRIDAY, partial_failure=True
+    )
+
+    assert "Aviso" not in digest.text
+
+
+def test_warning_never_pushes_the_digest_over_the_limit() -> None:
+    many = tuple(replace(ACTIVITY, title=f"Taller {index}") for index in range(200))
+
+    digest = compose_weekly_digest(
+        WeeklyDigestKind.ACTIVITIES, many, FRIDAY, partial_failure=True
+    )
+
+    assert measure_length(digest.text) <= TELEGRAM_MESSAGE_LIMIT
+    assert "Aviso" in digest.text

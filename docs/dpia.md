@@ -40,7 +40,7 @@ Para corregir o retirar el contenido del perfil (nombre, zona y franja de edad),
 ### Registro local de envíos
 
 - **Contenido:** la fecha del viernes de cada envío confirmado y una huella por ficha enviada, calculada a partir del enlace de la fuente y la fecha de inicio. No incluye el nombre, el identificador de chat, el texto del mensaje ni el token. Un envío solo se registra cuando Telegram confirma su aceptación.
-- **Fallo de la fuente:** se envía un aviso de servicio degradado, ese viernes queda confirmado sin huellas de fichas y no se reintenta ese día.
+- **Fallo de la fuente:** si fallan todas las agendas se envía un aviso de servicio degradado (si falla solo una, el resumen sale con las demás y un aviso de que puede faltar alguna actividad), ese viernes queda confirmado sin huellas de fichas y no se reintenta ese día.
 - **Finalidad única:** no repetir un envío del mismo viernes ni fichas ya enviadas. Un cambio de información de una ficha ya enviada no provoca su reenvío.
 - **Conservación:** 56 días, definidos en un solo lugar del código. Cubren el horizonte de la agenda municipal, de modo que una ficha ya enviada no reaparece mientras sigue publicada. Una caducidad menor repetiría fichas. La purga corre en cada ejecución del envío, es un borrado físico y el bot no mantiene copia de respaldo del registro.
 - **Calificación:** es un dato personal de su titular. La huella no anonimiza, porque cualquiera puede recalcularla contra la agenda pública. Se trata bajo la exención doméstica: una sola persona adulta, para sí misma, en su chat privado, sin publicar datos personales y sin vínculo profesional o comercial.

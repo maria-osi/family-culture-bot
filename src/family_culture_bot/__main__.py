@@ -7,6 +7,9 @@ from collections.abc import Mapping
 from datetime import datetime
 from pathlib import Path
 
+from family_culture_bot.application.combine_activity_sources import (
+    CombinedActivitySource,
+)
 from family_culture_bot.application.find_family_profile import find_family_profile
 from family_culture_bot.application.send_weekly_recommendations import (
     send_weekly_recommendations,
@@ -17,6 +20,7 @@ from family_culture_bot.infrastructure.profiles.yaml_profile_reader import (
 )
 from family_culture_bot.infrastructure.sources.madrid_activity_source import (
     MadridActivitySource,
+    madrid_libraries_source,
 )
 from family_culture_bot.infrastructure.sqlite.delivery_log import (
     DeliveryLogError,
@@ -93,7 +97,9 @@ def main(environ: Mapping[str, str] | None = None) -> int:
 
     try:
         log = SqliteDeliveryLog(log_path)
-        source = MadridActivitySource()
+        source = CombinedActivitySource(
+            (MadridActivitySource(), madrid_libraries_source())
+        )
         sender = TelegramMessageSender(token, chat_id, sleep=time.sleep)
         run_weekly_schedule(
             lambda friday: send_weekly_recommendations(

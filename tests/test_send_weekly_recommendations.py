@@ -457,3 +457,22 @@ def test_areas_are_keyword_only_and_never_reach_message_or_log() -> None:
         send_weekly_recommendations(  # type: ignore[misc]
             Source(), Sender(), Log(), FRIDAY, "Zona Unica"
         )
+
+
+def test_partial_source_failure_sends_activities_with_a_warning() -> None:
+    sender, log = Sender(), Log()
+    partial = replace(result(make("viernes")), failed_source_count=1)
+
+    outcome = send_weekly_recommendations(Source(partial), sender, log, FRIDAY)
+
+    assert outcome is WeeklyDeliveryOutcome.ACTIVITIES
+    assert sender.sent == [
+        compose_weekly_digest(
+            WeeklyDigestKind.ACTIVITIES,
+            (make("viernes"),),
+            FRIDAY,
+            partial_failure=True,
+        ).text
+    ]
+    assert "Aviso" in sender.sent[0]
+    assert log.confirmed[FRIDAY] == (fingerprint(make("viernes")),)

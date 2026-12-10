@@ -65,6 +65,12 @@ _FIXED_TEXTS = {
 }
 
 
+_PARTIAL_FAILURE_NOTICE = (
+    "Aviso: no he podido consultar alguna de las agendas, "
+    "así que puede faltar alguna actividad."
+)
+
+
 class WeeklyDigestKind(Enum):
     ACTIVITIES = "ACTIVITIES"
     NO_MATCHES = "NO_MATCHES"
@@ -151,9 +157,18 @@ def compose_weekly_digest(
     kind: WeeklyDigestKind,
     activities: tuple[CulturalActivitySummary, ...],
     delivery_date: date,
+    *,
+    partial_failure: bool = False,
 ) -> WeeklyDigest:
+    notice = (
+        (TextSpan("\n\n" + _PARTIAL_FAILURE_NOTICE),)
+        if partial_failure and kind is not WeeklyDigestKind.SOURCE_FAILURE
+        else ()
+    )
     if kind is not WeeklyDigestKind.ACTIVITIES:
-        return WeeklyDigest(kind, RichMessage((TextSpan(_FIXED_TEXTS[kind.value]),)))
+        return WeeklyDigest(
+            kind, RichMessage((TextSpan(_FIXED_TEXTS[kind.value]),) + notice)
+        )
     if not activities:
         raise ValueError("Un resumen con fichas necesita al menos una ficha.")
 
@@ -166,8 +181,9 @@ def compose_weekly_digest(
     included: list[CulturalActivitySummary] = []
     for activity in activities:
         candidate = spans + (TextSpan("\n\n"),) + _activity_spans(activity)
-        if measure_length(RichMessage(candidate).plain_text) > TELEGRAM_MESSAGE_LIMIT:
+        full_text = RichMessage(candidate + notice).plain_text
+        if measure_length(full_text) > TELEGRAM_MESSAGE_LIMIT:
             break
         spans = candidate
         included.append(activity)
-    return WeeklyDigest(kind, RichMessage(spans), tuple(included))
+    return WeeklyDigest(kind, RichMessage(spans + notice), tuple(included))

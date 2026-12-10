@@ -1,0 +1,222 @@
+import json
+import sqlite3
+import stat
+from datetime import UTC, date, datetime, time, timedelta
+from http.client import RemoteDisconnected
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from family_culture_bot import __main__ as root
+from family_culture_bot.application.find_cultural_activities import (
+    ActivitySearchResult,
+    CulturalActivitySummary,
+)
+from family_culture_bot.application.send_weekly_recommendations import (
+    send_weekly_recommendations,
+)
+from family_culture_bot.infrastructure.sqlite.delivery_log import SqliteDeliveryLog
+from family_culture_bot.infrastructure.telegram.telegram_message_sender import (
+    TelegramMessageSender,
+)
+from family_culture_bot.presentation.schedule.weekly_schedule import (
+    run_weekly_schedule,
+)
+
+MADRID = ZoneInfo("Europe/Madrid")
+TOKEN = "987654:SECRET-token-value"
+CHAT_ID = 424242
+FRIDAY = date(2026, 12, 11)
+OK = json.dumps({"ok": True, "result": {}}).encode()
+
+ACTIVITY = CulturalActivitySummary(
+    title="Taller ficticio",
+    venue="Centro cultural de ejemplo",
+    area="Centro",
+    start_date=FRIDAY,
+    start_time=time(10),
+    source="Ayuntamiento de Madrid",
+    source_url="https://www.madrid.es/taller-ficticio",
+)
+
+
+class Source:
+    def find_cultural_activities(self) -> ActivitySearchResult:
+        return ActivitySearchResult((ACTIVITY,), 0)
+
+
+class FakeResponse:
+    def __init__(self, status: int, payload: bytes) -> None:
+        self.status = status
+        self._payload = payload
+
+    def read(self, amt: int | None = None) -> bytes:
+        return self._payload
+
+
+class FakeTelegram:
+    def __init__(self, *steps: object) -> None:
+        self.steps = list(steps)
+        self.requests: list[dict] = []
+
+    def __call__(self) -> "FakeTelegram":
+        return self
+
+    def request(self, method, url, body, headers) -> None:
+        self.requests.append({"method": method, "url": url, "body": json.loads(body)})
+        step = self.steps[0] if len(self.steps) == 1 else self.steps.pop(0)
+        if isinstance(step, BaseException):
+            raise step
+        self._step = step
+
+    def getresponse(self) -> FakeResponse:
+        return FakeResponse(*self._step)
+
+    def close(self) -> None:
+        pass
+
+
+class Time:
+    def __init__(self, start: datetime, end: datetime) -> None:
+        self.now = start.astimezone(UTC)
+        self.end = end.astimezone(UTC)
+
+    def sleep(self, seconds: float) -> None:
+        self.now += timedelta(seconds=seconds)
+
+    def stop(self) -> bool:
+        return self.now >= self.end
+
+
+def run_schedule(path: Path, telegram: FakeTelegram, start: datetime, end: datetime):
+    moments = Time(start, end)
+    log = SqliteDeliveryLog(path)
+    sender = TelegramMessageSender(
+        TOKEN, CHAT_ID, connection_factory=telegram, sleep=moments.sleep
+    )
+    run_weekly_schedule(
+        lambda friday: send_weekly_recommendations(Source(), sender, log, friday),
+        send_time=time(9),
+        clock=lambda: moments.now,
+        sleep=moments.sleep,
+        should_stop=moments.stop,
+    )
+
+
+def rows(path: Path, table: str) -> list[tuple]:
+    connection = sqlite3.connect(path)
+    try:
+        return connection.execute(f"SELECT * FROM {table}").fetchall()
+    finally:
+        connection.close()
+
+
+START = datetime(2026, 12, 11, 15, tzinfo=MADRID)
+END = datetime(2026, 12, 12, 12, tzinfo=MADRID)
+
+
+def test_late_start_sends_once_and_records_only_friday_and_fingerprints(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "data" / "log.db"
+    telegram = FakeTelegram((200, OK))
+
+    run_schedule(path, telegram, START, END)
+
+    assert len(telegram.requests) == 1
+    request = telegram.requests[0]
+    assert request["url"] == f"/bot{TOKEN}/sendMessage"
+    assert set(request["body"]) == {"chat_id", "text", "disable_web_page_preview"}
+    assert request["body"]["chat_id"] == CHAT_ID
+    assert "Taller ficticio" in request["body"]["text"]
+    assert [row[0] for row in rows(path, "weekly_deliveries")] == ["2026-12-11"]
+    stored = rows(path, "delivered_activities")
+    assert len(stored) == 1
+    flat = json.dumps(stored)
+    assert str(CHAT_ID) not in flat
+    assert TOKEN not in flat
+    assert "Taller" not in flat
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+
+
+def test_new_process_on_same_file_does_not_send_again(tmp_path: Path) -> None:
+    path = tmp_path / "log.db"
+    first = FakeTelegram((200, OK))
+    run_schedule(path, first, START, END)
+
+    second = FakeTelegram((200, OK))
+    run_schedule(path, second, START + timedelta(hours=1), END)
+
+    assert len(first.requests) == 1
+    assert second.requests == []
+
+
+def test_unconfirmed_delivery_is_retried_by_the_scheduler(tmp_path: Path) -> None:
+    path = tmp_path / "log.db"
+    telegram = FakeTelegram(
+        RemoteDisconnected("fallo"),
+        RemoteDisconnected("fallo"),
+        RemoteDisconnected("fallo"),
+        (200, OK),
+    )
+
+    run_schedule(path, telegram, START, END)
+
+    assert len(telegram.requests) == 4
+    assert [row[0] for row in rows(path, "weekly_deliveries")] == ["2026-12-11"]
+
+
+def test_permanent_error_leaves_no_record_and_does_not_leak_token(
+    tmp_path: Path, capsys
+) -> None:
+    path = tmp_path / "log.db"
+    telegram = FakeTelegram((403, b'{"ok": false}'))
+
+    run_schedule(path, telegram, START, START + timedelta(hours=1))
+
+    assert rows(path, "weekly_deliveries") == []
+    captured = capsys.readouterr()
+    assert TOKEN not in captured.out + captured.err
+
+
+def test_main_runs_the_real_wiring_end_to_end(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    path = tmp_path / "log.db"
+    telegram = FakeTelegram((200, OK))
+    moments = Time(START, END)
+
+    def schedule(deliver, **kwargs) -> None:
+        run_weekly_schedule(
+            deliver,
+            send_time=kwargs["send_time"],
+            clock=lambda: moments.now,
+            sleep=moments.sleep,
+            should_stop=moments.stop,
+        )
+
+    def sender(token, chat_id, *, sleep):
+        return TelegramMessageSender(
+            token, chat_id, connection_factory=telegram, sleep=moments.sleep
+        )
+
+    monkeypatch.setattr(root, "find_family_profile", lambda reader: object())
+    monkeypatch.setattr(root, "MadridActivitySource", Source)
+    monkeypatch.setattr(root, "TelegramMessageSender", sender)
+    monkeypatch.setattr(root, "run_weekly_schedule", schedule)
+
+    code = root.main(
+        {
+            "TELEGRAM_BOT_TOKEN": TOKEN,
+            "TELEGRAM_CHAT_ID": str(CHAT_ID),
+            "DELIVERY_LOG_PATH": str(path),
+        }
+    )
+
+    assert code == 0
+    assert len(telegram.requests) == 1
+    assert telegram.requests[0]["body"]["chat_id"] == CHAT_ID
+    assert [row[0] for row in rows(path, "weekly_deliveries")] == ["2026-12-11"]
+    captured = capsys.readouterr()
+    assert TOKEN not in captured.out + captured.err

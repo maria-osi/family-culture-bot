@@ -5,7 +5,7 @@ Fecha: 2026-12-04.
 
 ## Descripción del sistema
 
-La aplicación Python consulta bajo demanda la agenda cultural del Ayuntamiento de Madrid, normaliza sus fichas, descarta actividades caducadas o incompatibles con los filtros y ordena las coincidencias tras deduplicarlas. El bot de Telegram entregará el resumen de los viernes mediante plantillas. En el piloto personal, el archivo YAML privado conserva solo el nombre de la persona adulta y queda fuera de Git. Los filtros se usan durante la consulta. El bot descartará los mensajes y datos de entrega al terminar la operación. La integración de Groq para consultas y redacción opcional corresponde a la fase de chatbot.
+La aplicación Python consulta bajo demanda la agenda cultural del Ayuntamiento de Madrid, normaliza sus fichas, descarta actividades caducadas o incompatibles con los filtros y ordena las coincidencias tras deduplicarlas. El bot envía por Telegram, sin recibir mensajes, el resumen de los viernes compuesto con plantillas, sin modelo de lenguaje. Distingue fichas encontradas, agenda vacía, búsqueda sin coincidencias, sin novedades y fallo de la fuente, y en este último caso lo comunica sin inventar fichas. En el piloto personal, el archivo YAML privado conserva solo el nombre de la persona adulta y queda fuera de Git. Los filtros se usan durante la consulta. El bot no guarda el chat en el registro y conserva solo un registro local de envíos confirmados (fecha del viernes y una huella por ficha) durante 56 días para no repetir fichas; la [DPIA](dpia.md#registro-local-de-envíos) lo detalla. La integración de Groq para consultas y redacción opcional corresponde a la fase de chatbot.
 
 El alojamiento del piloto se define por sus requisitos de acceso, región, conservación y eliminación. La [DPIA](dpia.md#piloto-personal) recoge la comprobación previa al uso real.
 
@@ -21,7 +21,7 @@ Fuente: docs/CONSTITUTION.md, secciones «Objetivo», «Alcance» y «Datos pers
 
 ## Modelos y datos
 
-La aplicación obtiene las actividades de la agenda pública municipal sin enviar datos del perfil. Normaliza los campos de las fichas y conserva la procedencia y los enlaces del dominio municipal.
+La aplicación obtiene las actividades de la agenda pública municipal sin enviar datos del perfil. Telegram recibe el texto del resumen y el chat de destino, sin el nombre ni el perfil. Normaliza los campos de las fichas y conserva la procedencia y los enlaces del dominio municipal.
 
 El candidato inicial es `openai/gpt-oss-20b`, alojado en Groq y configurable mediante `GROQ_MODEL`. La primera prueba de Groq usará ejemplos sintéticos en español. Tras verificar las condiciones de uso real, el modelo interpretará frases reconstruidas localmente con zona pública y fecha admitidas. La redacción opcional recibirá solo hechos públicos de actividades normalizadas. El nombre permanece en el perfil local. La aplicación validará los filtros y preparará las fichas y los enlaces.
 

@@ -22,6 +22,7 @@ class ErrorLabel(Enum):
     ACTIVITY_AGE = "activity.age"
     ACTIVITY_PRICE = "activity.price"
     ACTIVITY_SOURCE_URL = "activity.source_url"
+    DELIVERY_DATE = "delivery.date"
 
 
 class ErrorReason(Enum):
@@ -119,6 +120,10 @@ _ERRORS = {
     (ErrorLabel.ACTIVITY_SOURCE_URL, ErrorReason.INVALID): (
         ErrorKind.VALIDATION,
         "El enlace de la fuente no es válido.",
+    ),
+    (ErrorLabel.DELIVERY_DATE, ErrorReason.INVALID): (
+        ErrorKind.VALIDATION,
+        "La fecha de envío debe ser un viernes.",
     ),
 }
 

@@ -56,5 +56,5 @@ guardrails:
   - Prefer official and primary sources.
   - Exclude expired and cancelled events.
   - Deduplicate the same event across sources.
-  - Do not repeat events already delivered unless material information changed.
+  - Do not repeat events already delivered. Exclusion uses the local delivery log (a fingerprint per delivered event, kept 56 days); changed information does not trigger a resend in this phase.
   - Keep commercial events below the configured maximum price and rank them after public options.

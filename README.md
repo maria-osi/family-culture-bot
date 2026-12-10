@@ -5,7 +5,7 @@ Bot de Telegram para encontrar actividades culturales infantiles por zona, edad,
 ## Funcionamiento previsto
 
 1. El primer adaptador consulta la agenda cultural del Ayuntamiento de Madrid. La cobertura podrá ampliarse con fuentes verificables de bibliotecas, centros culturales y museos.
-2. Python filtra, deduplica y ordena las fichas municipales según los criterios disponibles. El resumen mostrará fecha, lugar, edad, precio, enlace a la fuente y detalles de inscripción cuando consten.
+2. Python filtra, deduplica y ordena las fichas municipales según los criterios disponibles. El resumen mostrará fecha, lugar, precio, edad y un enlace a la fuente con la palabra «Más información», y detalles de inscripción cuando consten. La edad sale siempre como «sin detectar», porque el bot no la infiere. Telegram recibe el mensaje con formato HTML (negrita y enlace) que genera el adaptador de salida.
 3. Telegram entrega el resumen semanal compuesto con plantillas. El bot no guarda el chat en el registro y conserva solo el registro local de envíos descrito en la configuración.
 4. La prueba inicial de Groq usará ejemplos sintéticos. La persona titular acepta que zona de residencia y franja de edad puedan salir a Groq como parámetros de búsqueda, pero ese envío no existe todavía y, antes de activarlo, hay que completar las comprobaciones de la [DPIA](docs/dpia.md) sobre ese proveedor, que sigue pendiente. El chatbot usará Groq para interpretar preguntas en lenguaje natural una vez verificado el flujo real. La aplicación aplicará los filtros y preparará la respuesta a partir de las actividades obtenidas.
 

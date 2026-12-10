@@ -1,8 +1,10 @@
 import json
+import re
 from http.client import RemoteDisconnected
 
 import pytest
 
+from family_culture_bot.application.rich_message import RichMessage, TextSpan
 from family_culture_bot.application.send_weekly_recommendations import (
     MessageDeliveryError,
 )
@@ -12,7 +14,7 @@ from family_culture_bot.infrastructure.telegram.telegram_message_sender import (
 
 TOKEN = "123456:SECRET-token-value"
 CHAT_ID = 424242
-TEXT = "Resumen ficticio del fin de semana"
+TEXT = RichMessage((TextSpan("Resumen ficticio del fin de semana"),))
 OK = json.dumps({"ok": True, "result": {}}).encode()
 
 
@@ -113,10 +115,10 @@ def test_request_contains_only_text_and_chat():
     make_sender(telegram, []).send_message(TEXT)
 
     body = json.loads(telegram.requests[0]["body"])
-    assert body["text"] == TEXT
+    assert body["text"] == "Resumen ficticio del fin de semana"
     assert body["chat_id"] == CHAT_ID
-    assert set(body) <= {"chat_id", "text", "disable_web_page_preview"}
-    assert "parse_mode" not in body
+    assert set(body) <= {"chat_id", "text", "parse_mode", "disable_web_page_preview"}
+    assert body["parse_mode"] == "HTML"
     assert body.get("disable_web_page_preview") is True
     assert set(telegram.requests[0]["headers"]) == {"Content-Type"}
 
@@ -199,7 +201,7 @@ def test_permanent_error_is_not_retried(status):
         [ConnectionRefusedError(f"fallo con {TOKEN}")] * 3,
         [(500, f"error {TOKEN} {CHAT_ID}".encode())] * 3,
         [(429, TOKEN.encode())] * 3,
-        [(403, f"{TOKEN} {TEXT}".encode())],
+        [(403, f"{TOKEN} {TEXT.plain_text}".encode())],
         [(200, TOKEN.encode())],
     ],
 )
@@ -214,7 +216,7 @@ def test_errors_do_not_leak_token(steps):
         [str(exception), repr(exception), repr(exception.args)]
         + [repr(value) for value in vars(exception).values()]
     )
-    for secret in (TOKEN, str(CHAT_ID), TEXT, "SECRET"):
+    for secret in (TOKEN, str(CHAT_ID), TEXT.plain_text, "SECRET"):
         assert secret not in shown
     assert exception.__cause__ is None
     assert exception.__suppress_context__ is True or exception.__context__ is None
@@ -233,3 +235,102 @@ def test_ok_false_is_unconfirmed(payload):
 
     assert telegram.connections == 1
     assert sleeps == []
+
+
+def sent_text(message: RichMessage) -> str:
+    telegram = FakeTelegram((200, OK))
+    make_sender(telegram, []).send_message(message)
+    return json.loads(telegram.requests[0]["body"])["text"]
+
+
+def test_request_body_has_html_parse_mode():
+    telegram = FakeTelegram((200, OK))
+
+    make_sender(telegram, []).send_message(TEXT)
+
+    assert json.loads(telegram.requests[0]["body"]) == {
+        "chat_id": CHAT_ID,
+        "text": "Resumen ficticio del fin de semana",
+        "parse_mode": "HTML",
+        "disable_web_page_preview": True,
+    }
+
+
+def test_link_span_becomes_anchor():
+    url = "https://www.madrid.es/a/b?x=1&y=2"
+    message = RichMessage(
+        (
+            TextSpan("Titulo", bold=True),
+            TextSpan("\n🔗 "),
+            TextSpan("Más información", url=url),
+        )
+    )
+
+    text = sent_text(message)
+
+    assert text == (
+        '<b>Titulo</b>\n🔗 <a href="https://www.madrid.es/a/b?x=1&amp;y=2">'
+        "Más información</a>"
+    )
+    assert message.plain_text == "Titulo\n🔗 Más información"
+
+
+def test_special_characters_are_escaped():
+    hostile = '<script>alert("x")</script> & <b>falso</b>'
+    url = 'https://x.es/a"onmouseover="x&q=<1>'
+    message = RichMessage(
+        (
+            TextSpan(hostile, bold=True),
+            TextSpan(hostile),
+            TextSpan("enlace <i>", url=url),
+        )
+    )
+
+    text = sent_text(message)
+
+    assert "<script" not in text and "<i>" not in text and "<1>" not in text
+    assert "&lt;script&gt;" in text
+    assert "&amp; &lt;b&gt;falso&lt;/b&gt;" in text
+    assert "alert(&quot;x&quot;)" in text
+    assert text.count("&quot;x&quot;") >= 2
+    assert '"' not in re.sub(r'<a href="[^"]*">', "<a>", text)
+    assert '<a href="https://x.es/a&quot;onmouseover=&quot;x&amp;q=&lt;1&gt;">' in text
+    assert text.count("<b>") == 1 and text.count("</b>") == 1
+    assert text.count("<a ") == 1 and text.count("</a>") == 1
+    assert "&amp;amp;" not in text
+
+
+def test_non_http_urls_are_not_linked():
+    for url in ("javascript:alert(1)", "ftp://x.es/a", "tg://resolve?domain=x"):
+        text = sent_text(RichMessage((TextSpan("etiqueta", url=url),)))
+
+        assert text == "etiqueta"
+
+
+def test_plain_message_has_no_tags():
+    text = sent_text(RichMessage((TextSpan("Sin novedades esta semana."),)))
+
+    assert text == "Sin novedades esta semana."
+    assert "<" not in text
+
+
+def test_empty_spans_produce_no_markup():
+    text = sent_text(
+        RichMessage((TextSpan("", bold=True), TextSpan("", url="https://x.es/")))
+    )
+
+    assert text == ""
+
+
+def test_client_error_is_not_retried_nor_resent_as_plain_text():
+    telegram = FakeTelegram((400, b'{"ok": false, "description": "can\'t parse"}'))
+    sleeps: list[float] = []
+
+    with pytest.raises(MessageDeliveryError) as error:
+        make_sender(telegram, sleeps).send_message(
+            RichMessage((TextSpan("t", bold=True),))
+        )
+
+    assert len(telegram.requests) == 1
+    assert sleeps == []
+    assert TOKEN not in str(error.value)

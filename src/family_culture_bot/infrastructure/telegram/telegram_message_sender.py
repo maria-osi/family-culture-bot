@@ -4,6 +4,7 @@ from http import HTTPStatus
 from http.client import HTTPException, HTTPSConnection
 from typing import Protocol
 
+from family_culture_bot.application.rich_message import RichMessage, TextSpan
 from family_culture_bot.application.send_weekly_recommendations import (
     MessageDeliveryError,
 )
@@ -14,6 +15,32 @@ _MAX_RESPONSE_BYTES = 64 * 1024
 _MAX_ATTEMPTS = 3
 _BACKOFF_SECONDS = (1.0, 2.0)
 _MAX_RETRY_AFTER_SECONDS = 60.0
+_ALLOWED_SCHEMES = ("http://", "https://")
+
+
+def _escape_text(value: str) -> str:
+    return (
+        value.replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace('"', "&quot;")
+    )
+
+
+def _translate_span(span: TextSpan) -> str:
+    if not span.text:
+        return ""
+    html = _escape_text(span.text)
+    if span.url is not None and span.url.lower().startswith(_ALLOWED_SCHEMES):
+        href = _escape_text(span.url)
+        html = f'<a href="{href}">{html}</a>'
+    if span.bold:
+        html = f"<b>{html}</b>"
+    return html
+
+
+def translate_to_telegram_html(message: RichMessage) -> str:
+    return "".join(_translate_span(span) for span in message.spans)
 
 
 class _Response(Protocol):
@@ -60,11 +87,12 @@ class TelegramMessageSender:
         self._connection_factory = connection_factory
         self._sleep = sleep
 
-    def send_message(self, text: str) -> None:
+    def send_message(self, message: RichMessage) -> None:
         body = json.dumps(
             {
                 "chat_id": self._chat_id,
-                "text": text,
+                "text": translate_to_telegram_html(message),
+                "parse_mode": "HTML",
                 "disable_web_page_preview": True,
             }
         ).encode("utf-8")

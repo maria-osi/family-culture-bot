@@ -10,6 +10,7 @@ from family_culture_bot.application.compose_weekly_digest import (
 from family_culture_bot.application.find_cultural_activities import (
     CulturalActivitySummary,
 )
+from family_culture_bot.application.rich_message import measure_length
 
 FRIDAY = date(2026, 12, 11)
 ACTIVITY = CulturalActivitySummary(
@@ -38,8 +39,9 @@ def test_digest_shows_all_fields() -> None:
     assert "10:30" in digest.text
     assert "Centro cultural de ejemplo" in digest.text
     assert "4,50" in digest.text
-    assert "6 a 10 años" in digest.text
-    assert "https://www.madrid.es/taller-ficticio" in digest.text
+    assert "sin detectar" in digest.text
+    assert "Más información" in digest.text
+    assert "https://www.madrid.es/taller-ficticio" not in digest.text
     assert UNCONFIRMED not in digest.text
 
 
@@ -55,7 +57,7 @@ def test_digest_marks_missing_data_as_unconfirmed() -> None:
 
     digest = compose_weekly_digest(WeeklyDigestKind.ACTIVITIES, (bare,), FRIDAY)
 
-    assert digest.text.count(UNCONFIRMED) == 2
+    assert digest.text.count(UNCONFIRMED) == 1
     assert "gratuit" not in digest.text.lower()
     assert "0,00" not in digest.text
     assert "10:30" not in digest.text
@@ -76,23 +78,111 @@ def test_each_outcome_has_distinct_text() -> None:
     assert all(text for text in texts.values())
 
 
-def test_digest_respects_message_limit() -> None:
+def test_digest_formats_activity_with_bold_title_symbols_and_link() -> None:
+    other = replace(ACTIVITY, title="Otro taller", source_url="https://x.es/otro")
+
+    digest = compose_weekly_digest(
+        WeeklyDigestKind.ACTIVITIES, (ACTIVITY, other), FRIDAY
+    )
+
+    spans = digest.message.spans
+    assert spans[0].bold and spans[0].text.startswith("Actividades para")
+    bold = [span.text for span in spans if span.bold]
+    assert bold == [spans[0].text, "Taller ficticio", "Otro taller"]
+    first, second = digest.text.split("\n\n")[1:]
+    lines = first.split("\n")
+    assert lines[0] == "Taller ficticio"
+    assert lines[1].startswith("📅") and "sábado 12 de diciembre, 10:30" in lines[1]
+    assert lines[2].startswith("📍") and "Centro cultural de ejemplo" in lines[2]
+    assert lines[3].startswith("💶") and "4,50" in lines[3]
+    assert lines[4].startswith("👶")
+    assert lines[5].startswith("🔗") and "Más información" in lines[5]
+    assert len(lines) == 6
+    assert second.split("\n")[0] == "Otro taller"
+
+
+def test_age_is_always_undetected() -> None:
+    cases = (
+        ACTIVITY,
+        replace(ACTIVITY, min_age_years=3, max_age_years=12),
+        replace(ACTIVITY, min_age_years=None, max_age_years=None),
+        replace(
+            ACTIVITY,
+            title="Taller para 5 a 8 años",
+            source_url="https://x.es/ninos-de-7-anos",
+        ),
+    )
+    for activity in cases:
+        digest = compose_weekly_digest(WeeklyDigestKind.ACTIVITIES, (activity,), FRIDAY)
+
+        age_lines = [line for line in digest.text.split("\n") if line.startswith("👶")]
+        assert age_lines == ["👶 sin detectar"]
+        assert "años" not in digest.text.replace(activity.title, "")
+        assert "6 a 10" not in digest.text
+
+
+def test_source_is_link_span_without_visible_url() -> None:
+    long_url = "https://www.madrid.es/" + "a" * 500 + "?x=1&y=2"
+    activity = replace(ACTIVITY, source_url=long_url)
+
+    digest = compose_weekly_digest(WeeklyDigestKind.ACTIVITIES, (activity,), FRIDAY)
+
+    links = [span for span in digest.message.spans if span.url is not None]
+    assert [(span.text, span.url) for span in links] == [("Más información", long_url)]
+    assert "madrid.es" not in digest.text
+    assert "http" not in digest.text
+    assert "…" not in links[0].text
+
+
+def test_unlinkable_urls_omit_only_the_link_line() -> None:
+    too_long = "https://x.es/" + "u" * 2048
+    boundary = "https://x.es/" + "u" * (2048 - len("https://x.es/"))
+    for url in ("ftp://x.es/a", "javascript:alert(1)", "x.es/sin-esquema", too_long):
+        activity = replace(ACTIVITY, source_url=url)
+        digest = compose_weekly_digest(WeeklyDigestKind.ACTIVITIES, (activity,), FRIDAY)
+
+        assert digest.included == (activity,)
+        assert "🔗" not in digest.text
+        assert "Más información" not in digest.text
+        assert all(span.url is None for span in digest.message.spans)
+        assert "Taller ficticio" in digest.text and "👶 sin detectar" in digest.text
+    ok = compose_weekly_digest(
+        WeeklyDigestKind.ACTIVITIES, (replace(ACTIVITY, source_url=boundary),), FRIDAY
+    )
+    assert "🔗" in ok.text
+
+
+def test_digest_respects_message_limit_in_utf16() -> None:
     many = tuple(
-        replace(ACTIVITY, title=f"Taller {number}", source_url=f"https://x.es/{number}")
+        replace(
+            ACTIVITY,
+            title=f"Taller {number} 🎨🎨🎨",
+            source_url=f"https://x.es/{number}",
+        )
         for number in range(200)
     )
 
     digest = compose_weekly_digest(WeeklyDigestKind.ACTIVITIES, many, FRIDAY)
 
-    assert len(digest.text) <= TELEGRAM_MESSAGE_LIMIT
     assert TELEGRAM_MESSAGE_LIMIT == 4096
+    assert measure_length(digest.text) <= TELEGRAM_MESSAGE_LIMIT
+    assert len(digest.text) < measure_length(digest.text)
     assert 0 < len(digest.included) < len(many)
     assert digest.included == many[: len(digest.included)]
     for activity in digest.included:
-        assert activity.title in digest.text
-        assert activity.source_url in digest.text
+        assert f"{activity.title}\n" in digest.text
     for activity in many[len(digest.included) :]:
         assert f"{activity.title}\n" not in digest.text
+    extended = compose_weekly_digest(
+        WeeklyDigestKind.ACTIVITIES, many[: len(digest.included) + 1], FRIDAY
+    )
+    assert extended.included == digest.included
+
+
+def test_measure_length_counts_utf16_units() -> None:
+    assert measure_length("abc") == 3
+    assert measure_length("🎨") == 2
+    assert measure_length("📅 á") == 4
 
 
 def test_long_fields_do_not_exceed_limit() -> None:
@@ -100,14 +190,45 @@ def test_long_fields_do_not_exceed_limit() -> None:
         ACTIVITY,
         title="T" * 10000,
         venue="L" * 10000,
-        source_url="https://x.es/" + "u" * 10000,
+        source_url="https://x.es/" + "u" * 1000,
     )
 
     digest = compose_weekly_digest(WeeklyDigestKind.ACTIVITIES, (huge,), FRIDAY)
 
-    assert len(digest.text) <= TELEGRAM_MESSAGE_LIMIT
+    assert measure_length(digest.text) <= TELEGRAM_MESSAGE_LIMIT
     assert digest.included == (huge,)
-    assert "…" in digest.text
+    assert "T" * 119 + "…" in digest.text
+    assert "L" * 99 + "…" in digest.text
+    assert "T" * 120 not in digest.text
+    link = next(span for span in digest.message.spans if span.url)
+    assert link.url == huge.source_url
+
+
+def test_first_activity_that_does_not_fit_leaves_none_included() -> None:
+    from family_culture_bot.application import compose_weekly_digest as module
+
+    original = module.TELEGRAM_MESSAGE_LIMIT
+    module.TELEGRAM_MESSAGE_LIMIT = 50
+    try:
+        digest = compose_weekly_digest(WeeklyDigestKind.ACTIVITIES, (ACTIVITY,), FRIDAY)
+    finally:
+        module.TELEGRAM_MESSAGE_LIMIT = original
+
+    assert digest.included == ()
+    assert digest.text.startswith("Actividades para el fin de semana")
+    assert "Taller ficticio" not in digest.text
+
+
+def test_fixed_messages_are_single_plain_span() -> None:
+    for kind in WeeklyDigestKind:
+        if kind is WeeklyDigestKind.ACTIVITIES:
+            continue
+        digest = compose_weekly_digest(kind, (), FRIDAY)
+
+        assert len(digest.message.spans) == 1
+        span = digest.message.spans[0]
+        assert not span.bold and span.url is None
+        assert digest.included == ()
 
 
 def test_digest_excludes_profile_data() -> None:

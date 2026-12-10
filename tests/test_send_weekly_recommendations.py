@@ -13,6 +13,7 @@ from family_culture_bot.application.find_cultural_activities import (
     ActivitySourceError,
     CulturalActivitySummary,
 )
+from family_culture_bot.application.rich_message import RichMessage, measure_length
 from family_culture_bot.application.send_weekly_recommendations import (
     MessageDeliveryError,
     WeeklyDeliveryOutcome,
@@ -68,10 +69,10 @@ class Sender:
         self.fail = fail
         self.sent: list[str] = []
 
-    def send_message(self, text: str) -> None:
+    def send_message(self, message: RichMessage) -> None:
         if self.fail:
             raise MessageDeliveryError()
-        self.sent.append(text)
+        self.sent.append(message.plain_text)
 
 
 class Log:
@@ -129,8 +130,8 @@ def test_only_included_activities_are_recorded() -> None:
 
     text = sender.sent[0]
     recorded = log.confirmed[FRIDAY]
-    in_text = {a for a in many if a.source_url in text}
-    assert len(text) <= TELEGRAM_MESSAGE_LIMIT
+    in_text = {a for a in many if a.title + "\n" in text}
+    assert measure_length(text) <= TELEGRAM_MESSAGE_LIMIT
     assert 0 < len(in_text) < len(many)
     assert set(recorded) == {fingerprint(a) for a in in_text}
     assert len(recorded) == len(in_text)
@@ -260,3 +261,40 @@ def test_delivery_error_hides_cause_in_message() -> None:
     error = MessageDeliveryError(cause=ValueError("token-secreto"))
     assert "token-secreto" not in str(error)
     assert isinstance(error.cause, ValueError)
+
+
+def test_fingerprints_do_not_depend_on_message_format() -> None:
+    activities = (make("a"), make("b", SUNDAY))
+    sender, log = Sender(), Log()
+
+    send_weekly_recommendations(Source(result(*activities)), sender, log, FRIDAY)
+
+    expected = tuple(
+        find_activity_fingerprint(a.source_url, a.start_date) for a in activities
+    )
+    assert log.confirmed[FRIDAY] == expected
+    assert expected == tuple(fingerprint(a) for a in activities)
+    for value in log.confirmed[FRIDAY]:
+        assert value not in sender.sent[0]
+        assert "Taller" not in value and "Más información" not in value
+    reformatted = tuple(
+        replace(a, venue="Otro lugar", title="Otro") for a in activities
+    )
+    other_log = Log()
+    send_weekly_recommendations(
+        Source(result(*reformatted)), Sender(), other_log, FRIDAY
+    )
+    assert other_log.confirmed[FRIDAY] == expected
+
+
+def test_sender_receives_rich_message_from_digest() -> None:
+    received: list[object] = []
+
+    class Capturing:
+        def send_message(self, message: RichMessage) -> None:
+            received.append(message)
+
+    send_weekly_recommendations(Source(result(make("a"))), Capturing(), Log(), FRIDAY)
+
+    assert isinstance(received[0], RichMessage)
+    assert any(span.bold for span in received[0].spans)

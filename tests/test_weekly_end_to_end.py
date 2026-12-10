@@ -1,4 +1,5 @@
 import json
+import re
 import sqlite3
 import stat
 from datetime import UTC, date, datetime, time, timedelta
@@ -127,7 +128,12 @@ def test_late_start_sends_once_and_records_only_friday_and_fingerprints(
     assert len(telegram.requests) == 1
     request = telegram.requests[0]
     assert request["url"] == f"/bot{TOKEN}/sendMessage"
-    assert set(request["body"]) == {"chat_id", "text", "disable_web_page_preview"}
+    assert set(request["body"]) == {
+        "chat_id",
+        "text",
+        "parse_mode",
+        "disable_web_page_preview",
+    }
     assert request["body"]["chat_id"] == CHAT_ID
     assert "Taller ficticio" in request["body"]["text"]
     assert [row[0] for row in rows(path, "weekly_deliveries")] == ["2026-12-11"]
@@ -138,6 +144,51 @@ def test_late_start_sends_once_and_records_only_friday_and_fingerprints(
     assert TOKEN not in flat
     assert "Taller" not in flat
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
+
+
+def test_special_characters_reach_telegram_escaped(tmp_path: Path) -> None:
+    hostile = CulturalActivitySummary(
+        title='Taller <b>"A&B"</b>',
+        venue="Sala <i>x</i> & co",
+        area="Centro",
+        start_date=FRIDAY,
+        start_time=None,
+        source="Ayuntamiento de Madrid",
+        source_url='https://www.madrid.es/a?x=1&y="2"',
+    )
+
+    class HostileSource:
+        def find_cultural_activities(self) -> ActivitySearchResult:
+            return ActivitySearchResult((hostile,), 0)
+
+    path = tmp_path / "log.db"
+    telegram = FakeTelegram((200, OK))
+    moments = Time(START, END)
+    log = SqliteDeliveryLog(path)
+    sender = TelegramMessageSender(
+        TOKEN, CHAT_ID, connection_factory=telegram, sleep=moments.sleep
+    )
+    run_weekly_schedule(
+        lambda friday: send_weekly_recommendations(
+            HostileSource(), sender, log, friday
+        ),
+        send_time=time(9),
+        clock=lambda: moments.now,
+        sleep=moments.sleep,
+        should_stop=moments.stop,
+    )
+
+    body = telegram.requests[0]["body"]
+    text = body["text"]
+    assert len(telegram.requests) == 1
+    assert body["parse_mode"] == "HTML"
+    assert body["disable_web_page_preview"] is True
+    assert "&lt;b&gt;" in text and "&lt;i&gt;" in text and "&amp;" in text
+    assert '<a href="https://www.madrid.es/a?x=1&amp;y=&quot;2&quot;">' in text
+    assert text.count("<b>") == 2 and text.count("<a ") == 1
+    assert "👶 sin detectar" in text
+    assert "http" not in re.sub(r"<[^>]*>", "", text)
+    assert [row[0] for row in rows(path, "weekly_deliveries")] == ["2026-12-11"]
 
 
 def test_new_process_on_same_file_does_not_send_again(tmp_path: Path) -> None:

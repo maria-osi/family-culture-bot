@@ -390,7 +390,7 @@ def test_digest_cut_keeps_the_nearest_activities() -> None:
         for n in range(200)
     )
     near = tuple(
-        replace(make(f"Cercana{n}", SUNDAY), area="Centro", start_time=time(20))
+        replace(make(f"Cercana{n}", FRIDAY), area="Centro", start_time=time(20))
         for n in range(3)
     )
     sender, log = Sender(), Log()
@@ -411,8 +411,8 @@ def test_digest_cut_keeps_the_nearest_activities() -> None:
 
 def test_digest_cut_prefers_home_then_nearby_over_the_rest() -> None:
     rest = tuple(replace(make(f"Resto{n}"), area="Otra") for n in range(200))
-    nearby = replace(make("Vecina", SUNDAY), area="Retiro")
-    home = replace(make("Propia", SUNDAY), area="Centro")
+    nearby = replace(make("Vecina", FRIDAY), area="Retiro")
+    home = replace(make("Propia", FRIDAY), area="Centro")
     sender, log = Sender(), Log()
 
     send_weekly_recommendations(
@@ -473,6 +473,31 @@ def test_without_child_age_bands_the_weekly_send_does_not_filter_by_age() -> Non
     send_weekly_recommendations(Source(result(older, unknown)), sender, log, FRIDAY)
 
     assert set(log.confirmed[FRIDAY]) == {fingerprint(older), fingerprint(unknown)}
+
+
+def test_digest_is_sorted_by_date_and_groups_proximity_within_each_date() -> None:
+    sunday_home = replace(make("DomingoCasa", SUNDAY), area="Centro")
+    friday_far = replace(make("ViernesLejos", FRIDAY), area="Otra")
+    friday_home = replace(make("ViernesCasa", FRIDAY), area="Centro")
+    friday_nearby = replace(make("ViernesCerca", FRIDAY), area="Retiro")
+    sender, log = Sender(), Log()
+
+    send_weekly_recommendations(
+        Source(result(sunday_home, friday_far, friday_nearby, friday_home)),
+        sender,
+        log,
+        FRIDAY,
+        home_area="Centro",
+        nearby_areas=("Retiro",),
+    )
+
+    text = sender.sent[0]
+    order = ["ViernesCasa", "ViernesCerca", "ViernesLejos", "DomingoCasa"]
+    assert [text.index(title) for title in order] == sorted(
+        text.index(title) for title in order
+    )
+    assert text.count("En tu zona") == 2
+    assert "Centro" not in text.replace("Centro cultural", "")
 
 
 def test_without_areas_the_weekly_order_is_unchanged() -> None:

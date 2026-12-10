@@ -6,7 +6,7 @@ El bot corre como un LaunchAgent de `launchd` en el Mac de la persona titular. A
 
 - macOS con sesión de usuario iniciada y una copia local del repositorio fuera de las carpetas protegidas de macOS (`~/Documents`, `~/Desktop`, `~/Downloads`). Los procesos de `launchd` no pueden leerlas: `run-bot.sh` falla con «Operation not permitted» y el servicio sale con 126 y reintenta cada 60 s. Usa por ejemplo `~/Developer/family-culture-bot`.
 
-- Entorno virtual en `.venv` con el paquete instalado (véase el [README](../README.md#instalación-y-arranque-local)). El servicio usa siempre `.venv/bin/python` del repositorio.
+- Entorno virtual en `.venv` con el paquete instalado (véase el [README](../README.md#arranque)). El servicio usa siempre `.venv/bin/python` del repositorio.
 - Token del bot e identificador del chat autorizado.
 
 ## Fichero de entorno
@@ -73,7 +73,7 @@ Para vaciar el registro del todo, para el servicio y borra los ficheros del dire
 
 Lee los registros tras cada viernes y tras cualquier reinicio inesperado. Si ves un traceback, un token o un chat en un registro, o un envío a un chat que no es el tuyo, trátalo como incidente: para el servicio, ejecuta `check-secrets.sh`, rota el token con BotFather y evalúalo según [docs/security.md](security.md) y la [DPIA](dpia.md).
 
-Códigos de salida del bot: `0` normal, `1` fallo del registro de envíos, `2` configuración incompleta o inválida (véase el [README](../README.md#configuración)). `run-bot.sh` añade el `78` si falta el fichero de entorno, no tiene modo `600` o no existe el intérprete. Con el fichero de entorno sin las dos variables obligatorias, el bot sale con `0` y el servicio no se reinicia (véase «Fichero de entorno»).
+Códigos de salida del bot: `0` normal, `1` fallo del registro de envíos, `2` configuración incompleta o inválida (véase el [uso](USAGE.md#códigos-de-salida)). `run-bot.sh` añade el `78` si falta el fichero de entorno, no tiene modo `600` o no existe el intérprete. Con el fichero de entorno sin las dos variables obligatorias, el bot sale con `0` y el servicio no se reinicia (véase «Fichero de entorno»).
 
 ### Bucle por configuración incompleta
 

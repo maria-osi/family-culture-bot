@@ -9,7 +9,7 @@ La aplicación Python consulta bajo demanda la agenda cultural del Ayuntamiento 
 
 El piloto se aloja en el Mac de la persona titular como servicio local de `launchd` ([guía de operación](operations.md)). Su alojamiento se define por sus requisitos de acceso, región, conservación y eliminación. La [DPIA](dpia.md#piloto-personal) recoge la comprobación previa al uso real.
 
-Fuente: README.md; docs/ROADMAP.md; docs/ARCHITECTURE.md; config/search_policy.yml; entrevista (2026-12-04)
+Fuente: docs/USAGE.md; docs/CONFIGURATION.md; docs/ROADMAP.md; docs/ARCHITECTURE.md; config/search_policy.yml; entrevista
 
 ## Uso previsto y fuera de uso
 
@@ -17,7 +17,7 @@ Fuente: README.md; docs/ROADMAP.md; docs/ARCHITECTURE.md; config/search_policy.y
 - **Usuarios:** una única persona adulta en el piloto, en su chat privado. El alcance general contempla a personas adultas que buscan actividades para sus familias.
 - **Fuera de uso:** comprar entradas, realizar reservas, garantizar disponibilidad o idoneidad, evaluar familias, tomar decisiones con efectos jurídicos o inventar datos no confirmados.
 
-Fuente: docs/CONSTITUTION.md, secciones «Objetivo», «Alcance» y «Datos personales»; entrevista (2026-12-04)
+Fuente: docs/CONSTITUTION.md, secciones «Objetivo», «Alcance» y «Datos personales»; entrevista
 
 ## Modelos y datos
 
@@ -27,7 +27,7 @@ El candidato inicial es `openai/gpt-oss-20b`, alojado en Groq y configurable med
 
 > **Hueco:** confirmar el candidato con una evaluación en español y comprobar condiciones, contenido, metadatos, región, acceso, retención y eliminación en Groq antes del uso real. El procedimiento figura en la [DPIA](dpia.md#comprobaciones-antes-de-usar-datos-reales).
 
-Fuente: README.md; docs/ROADMAP.md; config/search_policy.yml; config/profiles.example.yml; entrevista (2026-12-04); decisiones de la persona titular sobre el perfil (2026-12-10)
+Fuente: docs/USAGE.md; docs/CONFIGURATION.md; docs/ROADMAP.md; config/search_policy.yml; config/profiles.example.yml; entrevista; decisiones de la persona titular sobre el perfil (2026-12-10)
 
 ## Evaluación
 
@@ -39,7 +39,7 @@ Las pruebas de selección cubren fechas, compatibilidad de edad, distrito, presu
 
 El único monitoreo son los registros locales del servicio `launchd`: el bot no tiene logging propio: solo escribe en stderr los fallos de arranque y de configuración, más los avisos de `run-bot.sh`, sin datos personales, con acceso de la persona titular y conservación propuesta de 56 días con purga manual. No hay alertas automáticas. El fichero de entorno con el token y el chat se guarda con modo 600 fuera del repositorio; el riesgo residual de que una copia de seguridad lo incluya se describe en [seguridad](security.md).
 
-Fuente: config/search_policy.yml; AGENTS.md, sección «Comandos»; entrevista (2026-12-04)
+Fuente: config/search_policy.yml; AGENTS.md, sección «Comandos»; entrevista
 
 ## Limitaciones y riesgos
 
@@ -49,6 +49,6 @@ Las fuentes pueden estar incompletas, desactualizadas o cambiar después de la c
 
 La clasificación orientativa del AI Act está en `docs/ai-act.md`, la evaluación de impacto en `docs/dpia.md` y las amenazas en `docs/security.md`.
 
-Fuente: docs/CONSTITUTION.md, sección «Alcance»; docs/ROADMAP.md; config/search_policy.yml; entrevista (2026-12-04)
+Fuente: docs/CONSTITUTION.md, sección «Alcance»; docs/ROADMAP.md; config/search_policy.yml; entrevista
 
 Documento orientativo: no certifica cumplimiento ni es asesoramiento jurídico.

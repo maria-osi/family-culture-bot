@@ -1,0 +1,31 @@
+# Configuración
+
+Perfil privado, variables de entorno y registro local de envíos. El arranque está en el [README](../README.md#arranque) y la operación del servicio, en la [guía de operación](operations.md).
+
+## Perfil
+
+`config/profiles.yml` es un fichero privado que Git ignora. Admite exactamente un perfil bajo `profiles`, con cualquier nombre de clave que sea un texto con contenido, y la estructura de [`config/profiles.example.yml`](../config/profiles.example.yml). Solo `display_name` es obligatorio: debe ser un texto con contenido y la carga recorta los espacios exteriores. El perfil no lleva apellidos ni identificadores directos; como mucho, un nombre de pila que la persona titular decide incluir. El formato mínimo con solo `display_name` sigue siendo válido.
+
+El resto de campos son opcionales y se validan solo en forma y tipo. Una clave desconocida o un tipo inválido se rechazan con salida 2 y un mensaje fijo sin valores del perfil. La finalidad prevista de cada campo es la siguiente:
+
+- `home_area` y `nearby_areas` (zona de residencia y zonas cercanas): ordenar el resumen por cercanía. Deben ser distritos, porque la agenda municipal solo entrega el distrito de cada ficha y la comparación es por nombre (sin distinguir mayúsculas ni espacios sobrantes), como en el perfil de ejemplo (`Centro`, `Retiro`, `Arganzuela`). Una zona que no sea un distrito no coincide con ninguna ficha.
+- `city` y `search_radius_km`: filtrar actividades por zona. Hoy no tienen efecto.
+- `child_ages` (franja de edad): filtrar actividades por edad. Escribe una franja como `3-5` (o un entero) y no incluyas el nombre del menor ni su fecha de nacimiento.
+- `locale`, `lookahead_days`, `budget`, `interests`, `delivery` y `filters`: preferencias de selección y entrega.
+
+Hoy el bot usa `display_name`, `home_area` y `nearby_areas`; valida y descarta el resto. El resumen ordena las fichas en tres niveles: primero las del distrito de residencia, después las de los distritos cercanos y al final el resto, que conserva el orden de relevancia previo. Si una zona figura en ambas listas, cuenta como residencia. Una ficha sin distrito reconocible va al último nivel; un perfil sin zonas deja el orden como estaba. La ordenación no excluye fichas: si el límite de 4096 caracteres obliga a cortar, queda fuera lo del final del orden, es decir, lo más lejano. La zona se usa solo en local y en memoria: no se escribe en registros, errores, mensajes ni ficheros y no se envía a Telegram, a Groq ni a las agendas. Los campos descartados no cambian la búsqueda ni el envío, que sigue fijado a los viernes. Los filtros de consulta se mantienen en memoria y el catálogo de actividades se gestiona por separado.
+
+El perfil de ejemplo usa datos ficticios. Consulta la [política del piloto](dpia.md#piloto-personal) para gestionar el acceso, corregir o retirar el contenido del perfil, ver la decisión sobre Groq y completar las comprobaciones previas al uso real. La [política de búsqueda](../config/search_policy.yml) recoge las fuentes iniciales, los campos requeridos y el orden de los criterios.
+
+## Variables de entorno
+
+Los secretos del bot se leen de variables de entorno. Para desarrollo local, el archivo `.env` está excluido de Git. El programa no lo carga por sí mismo: exporta sus variables en la shell antes de arrancar. El servicio local de `launchd` las carga desde un fichero fuera del repositorio con modo `600`; consulta la [guía de operación](operations.md).
+
+| Variable | Uso |
+| --- | --- |
+| `TELEGRAM_BOT_TOKEN` | Token del bot. Obligatoria para el envío semanal. |
+| `TELEGRAM_CHAT_ID` | Entero positivo con el único chat privado autorizado. Obligatoria para el envío semanal. |
+| `WEEKLY_SEND_TIME` | Hora del envío del viernes en `Europe/Madrid`, con formato `HH:MM`. Por defecto `09:00`. |
+| `DELIVERY_LOG_PATH` | Ruta del registro local de envíos. Por defecto `data/delivery_log.db`. |
+
+**Registro de envíos.** Tras cada envío que Telegram confirma, el bot guarda en un fichero SQLite la fecha del viernes y una huella por ficha enviada. Así no repite un envío ni fichas ya enviadas. No guarda el nombre, el chat, el texto ni el token. Conserva los datos 56 días, el tiempo que cubre el horizonte de la agenda municipal, y en cada ejecución borra físicamente los caducados. El fichero tiene permisos solo para su propietario y Git ignora la ruta por defecto, `data/`. Para suprimirlo, bórralo: el bot lo recrea vacío.

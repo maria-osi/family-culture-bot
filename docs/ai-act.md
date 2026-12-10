@@ -8,7 +8,7 @@ Reglamento (UE) 2024/1689, CELEX 32024R1689. Fecha: 2026-12-04.
 - **Descripción:** el bot de Telegram previsto buscará, filtrará y ordenará actividades culturales infantiles. El resumen semanal se entregará mediante plantillas. El chatbot previsto usará un modelo alojado en Groq para interpretar preguntas y podrá usarlo para redactar explicaciones breves a partir de resultados normalizados.
 - **Rol de la persona responsable:** proveedora y responsable del despliegue del bot integrado. Groq proporciona el modelo de terceros.
 
-Fuente: README.md; docs/ROADMAP.md; config/search_policy.yml; entrevista (2026-12-04)
+Fuente: docs/USAGE.md; docs/CONFIGURATION.md; docs/ROADMAP.md; config/search_policy.yml; entrevista
 
 ## Categoría propuesta
 
@@ -16,7 +16,7 @@ Fuente: README.md; docs/ROADMAP.md; config/search_policy.yml; entrevista (2026-1
 - **Motivo:** el sistema no encaja en una práctica prohibida ni en los casos de alto riesgo, pero interactúa directamente con personas y genera texto mediante IA.
 - **Artículos y anexos:** Reglamento (UE) 2024/1689, arts. 5, 6 y 50.1-2; anexo III.
 
-Fuente: entrevista (2026-12-04)
+Fuente: entrevista
 
 ## Recorrido de la clasificación
 
@@ -28,7 +28,7 @@ Fuente: entrevista (2026-12-04)
 | 4 | Excepciones | No aplica porque el sistema no entra en un caso del anexo III. | arts. 6.3 y 6.4 |
 | 5 | Transparencia | El chatbot previsto interactúa con familias y puede generar explicaciones sintéticas en texto. | arts. 50.1 y 50.2 |
 
-Fuente: README.md; docs/ROADMAP.md; docs/CONSTITUTION.md, secciones «Objetivo» y «Alcance»; entrevista (2026-12-04)
+Fuente: docs/USAGE.md; docs/CONFIGURATION.md; docs/ROADMAP.md; docs/CONSTITUTION.md, secciones «Objetivo» y «Alcance»; entrevista
 
 ## Obligaciones asociadas
 
@@ -45,6 +45,6 @@ Fuente: Reglamento (UE) 2024/1689, arts. 50.1, 50.2, 50.5 y 50.6
 
 Se repetirá la clasificación si el sistema empieza a puntuar o perfilar personas, toma decisiones sobre acceso a servicios, añade biometría o reconocimiento de emociones, genera audio, imágenes o vídeo, se publica en otro contexto o cambia de proveedor o modelo.
 
-Fuente: entrevista (2026-12-04)
+Fuente: entrevista
 
 Documento orientativo: no certifica cumplimiento ni es asesoramiento jurídico.

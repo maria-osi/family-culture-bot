@@ -23,6 +23,16 @@ def _valid_age(value: int | None) -> bool:
     return value is None or (type(value) is int and value >= 0)
 
 
+def _valid_age_bands(values: tuple[tuple[int, int], ...]) -> bool:
+    return isinstance(values, tuple) and all(
+        isinstance(band, tuple)
+        and len(band) == 2
+        and all(type(value) is int and value >= 0 for value in band)
+        and band[0] <= band[1]
+        for band in values
+    )
+
+
 def _valid_euros(value: Decimal | None) -> bool:
     return value is None or (
         isinstance(value, Decimal) and value.is_finite() and value >= 0
@@ -73,6 +83,7 @@ class SearchFilters:
     start_date: date | None = None
     end_date: date | None = None
     age_years: int | None = None
+    age_bands: tuple[tuple[int, int], ...] = ()
     max_distance_km: float | None = None
     max_budget_eur: Decimal | None = None
     prefer_free: bool | None = None
@@ -84,6 +95,8 @@ class SearchFilters:
         if not _valid_date_range(self.start_date, self.end_date):
             raise domain_error(ErrorLabel.FILTERS_DATES, ErrorReason.INVALID)
         if not _valid_age(self.age_years):
+            raise domain_error(ErrorLabel.FILTERS_AGE, ErrorReason.INVALID)
+        if not _valid_age_bands(self.age_bands):
             raise domain_error(ErrorLabel.FILTERS_AGE, ErrorReason.INVALID)
         if not _valid_distance(self.max_distance_km):
             raise domain_error(ErrorLabel.FILTERS_DISTANCE, ErrorReason.INVALID)

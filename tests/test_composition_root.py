@@ -26,6 +26,7 @@ class Recorder:
         self.schedule: dict | None = None
         self.sent_with: tuple | None = None
         self.areas: tuple | None = None
+        self.age_bands: tuple | None = None
 
     def install(self, monkeypatch: pytest.MonkeyPatch) -> None:
         recorder = self
@@ -53,16 +54,26 @@ class Recorder:
             recorder.schedule = {"deliver": deliver, **kwargs}
 
         def fake_send(
-            source, sender, log, friday, *, home_area=None, nearby_areas=()
+            source,
+            sender,
+            log,
+            friday,
+            *,
+            home_area=None,
+            nearby_areas=(),
+            child_age_bands=(),
         ) -> str:
             recorder.sent_with = (source, sender, log, friday)
             recorder.areas = (home_area, nearby_areas)
+            recorder.age_bands = child_age_bands
             return "enviado"
 
         monkeypatch.setattr(
             root,
             "find_family_profile",
-            lambda reader: SimpleNamespace(home_area=None, nearby_areas=()),
+            lambda reader: SimpleNamespace(
+                home_area=None, nearby_areas=(), child_age_bands=()
+            ),
         )
         monkeypatch.setattr(root, "MadridActivitySource", FakeSource)
         monkeypatch.setattr(root, "madrid_libraries_source", FakeLibrariesSource)
@@ -330,6 +341,19 @@ def test_main_does_not_emit_profile_area_or_ages(
         assert private not in caplog.text
         assert private not in received
         assert private not in written
+
+
+def test_main_passes_profile_child_age_bands_to_the_weekly_send(
+    recorder: Recorder, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    use_real_profile_reader(monkeypatch, tmp_path, PRIVATE_PROFILE)
+
+    code = root.main(complete(DELIVERY_LOG_PATH=str(tmp_path / "log.db")))
+    assert recorder.schedule is not None
+    recorder.schedule["deliver"](FRIDAY)
+
+    assert code == 0
+    assert recorder.age_bands == ((3, 5),)
 
 
 def test_main_passes_profile_areas_to_the_weekly_send(

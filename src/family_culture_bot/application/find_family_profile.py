@@ -7,6 +7,7 @@ class FamilyProfileSummary:
     display_name: str = field(repr=False)
     home_area: str | None = field(default=None, repr=False)
     nearby_areas: tuple[str, ...] = field(default=(), repr=False)
+    child_age_bands: tuple[tuple[int, int], ...] = field(default=(), repr=False)
 
 
 class ProfileReader(Protocol):

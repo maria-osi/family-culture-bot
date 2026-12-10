@@ -27,6 +27,19 @@ def _matches_age(activity: CulturalActivity, age: int) -> bool:
     )
 
 
+def _overlaps_age_bands(
+    activity: CulturalActivity, bands: tuple[tuple[int, int], ...]
+) -> bool:
+    minimum = activity.min_age_years
+    maximum = activity.max_age_years
+    if minimum is None and maximum is None:
+        return False
+    return any(
+        (minimum is None or minimum <= high) and (maximum is None or low <= maximum)
+        for low, high in bands
+    )
+
+
 def _is_in_period(
     activity: CulturalActivity, filters: SearchFilters, earliest_end: date
 ) -> bool:
@@ -48,6 +61,8 @@ def _is_eligible(
     if not _is_in_period(activity, filters, earliest_end):
         return False
     if filters.age_years is not None and not _matches_age(activity, filters.age_years):
+        return False
+    if filters.age_bands and not _overlaps_age_bands(activity, filters.age_bands):
         return False
     if filters.max_budget_eur is not None:
         price = _effective_price(activity)

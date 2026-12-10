@@ -55,12 +55,14 @@ def test_reader_loads_the_documented_example_profile() -> None:
         display_name="Familia de ejemplo",
         home_area="Centro",
         nearby_areas=("Retiro", "Arganzuela"),
+        child_age_bands=((3, 5),),
     )
     assert "example_family_madrid" not in repr(profile)
     assert [field.name for field in fields(profile)] == [
         "display_name",
         "home_area",
         "nearby_areas",
+        "child_age_bands",
     ]
     exposed = repr(profile)
     for private in ("Familia de ejemplo", "Centro", "Retiro", "Arganzuela", BAND):
@@ -160,7 +162,30 @@ def test_reader_validates_child_age_bands(tmp_path: Path, ages: str) -> None:
 
     profile = YamlProfileReader(path).find_family_profile()
 
-    assert profile == FamilyProfileSummary(display_name="Titular ficticio")
+    assert profile.display_name == "Titular ficticio"
+
+
+@pytest.mark.parametrize(
+    ("ages", "bands"),
+    [
+        ('["3-5"]', ((3, 5),)),
+        ("[6]", ((6, 6),)),
+        ('["3-5", 7]', ((3, 5), (7, 7))),
+        ("[]", ()),
+    ],
+)
+def test_reader_returns_child_age_bands_as_numeric_ranges(
+    tmp_path: Path, ages: str, bands: tuple[tuple[int, int], ...]
+) -> None:
+    path = write_profile(
+        tmp_path,
+        profile_document(f"display_name: Titular ficticio\nchild_ages: {ages}"),
+    )
+
+    profile = YamlProfileReader(path).find_family_profile()
+
+    assert profile.child_age_bands == bands
+    assert str(bands) not in repr(profile) or not bands
 
 
 @pytest.mark.parametrize(

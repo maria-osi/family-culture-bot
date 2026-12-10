@@ -11,14 +11,15 @@ agents_dir="${FCB_AGENTS_DIR:-$HOME/Library/LaunchAgents}"
 plist="$agents_dir/$label.plist"
 domain="gui/$(id -u)"
 
-# Solo se tolera "servicio no cargado" (código 113 o "Could not find service").
+# Solo se tolera "servicio no cargado" (código 113 o 3, o los mensajes
+# "Could not find service" y "No such process").
 # Cualquier otro fallo de bootout sale con error y conserva el plist.
 if bootout_out="$("$launchctl_bin" bootout "$domain/$label" 2>&1)"; then
     :
 else
     bootout_rc=$?
     case "$bootout_rc:$bootout_out" in
-        113:* | *"Could not find service"*) ;;
+        113:* | 3:* | *"Could not find service"* | *"No such process"*) ;;
         *)
             echo "uninstall: falló launchctl bootout para $domain/$label (código $bootout_rc); no se borra el plist" >&2
             exit 1

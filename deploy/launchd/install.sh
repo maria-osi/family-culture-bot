@@ -67,13 +67,13 @@ mv -f "$tmp_plist" "$plist" || fail "no se pudo escribir el plist: $plist"
 domain="gui/$(id -u)"
 
 # Descarga el servicio anterior. Solo se tolera "servicio no cargado" (código
-# 113 o "Could not find service"); cualquier otro fallo de bootout aborta.
+# 113 o 3, o los mensajes "Could not find service" y "No such process"); cualquier otro fallo de bootout aborta.
 if bootout_out="$("$launchctl_bin" bootout "$domain/$label" 2>&1)"; then
     :
 else
     bootout_rc=$?
     case "$bootout_rc:$bootout_out" in
-        113:* | *"Could not find service"*) ;;
+        113:* | 3:* | *"Could not find service"* | *"No such process"*) ;;
         *) fail "falló launchctl bootout para $domain/$label (código $bootout_rc)" ;;
     esac
 fi

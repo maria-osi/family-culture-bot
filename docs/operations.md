@@ -4,7 +4,8 @@ El bot corre como un LaunchAgent de `launchd` en el Mac de la persona titular. A
 
 ## Requisitos
 
-- macOS con sesión de usuario iniciada y una copia local del repositorio.
+- macOS con sesión de usuario iniciada y una copia local del repositorio fuera de las carpetas protegidas de macOS (`~/Documents`, `~/Desktop`, `~/Downloads`). Los procesos de `launchd` no pueden leerlas: `run-bot.sh` falla con «Operation not permitted» y el servicio sale con 126 y reintenta cada 60 s. Usa por ejemplo `~/Developer/family-culture-bot`.
+
 - Entorno virtual en `.venv` con el paquete instalado (véase el [README](../README.md#instalación-y-arranque-local)). El servicio usa siempre `.venv/bin/python` del repositorio.
 - Token del bot e identificador del chat autorizado.
 
@@ -43,7 +44,7 @@ deploy/launchd/install.sh
 
 El script genera el plist con las rutas absolutas de esta copia (sin secretos ni variables de entorno), lo deja en `~/Library/LaunchAgents/` con modo `600`, crea el directorio de registros con modo `700` y carga el servicio en el dominio `gui/<uid>`. Funciona con rutas que contienen espacios.
 
-- Reinstalar sustituye el servicio anterior sin dejar dos copias. El `bootout` previo solo tolera «servicio no cargado» (código 113 o «Could not find service»). Cualquier otro fallo de `launchctl`, también el de `bootstrap`, termina con código distinto de 0 e indica el paso. Si `bootout` falla de verdad, el plist nuevo ya está escrito pero el servicio no se carga: corrige la causa y vuelve a instalar.
+- Reinstalar sustituye el servicio anterior sin dejar dos copias. El `bootout` previo solo tolera «servicio no cargado» (código 113 o 3, o los mensajes «Could not find service» y «No such process»; macOS devuelve 3 y «No such process» cuando el servicio no está cargado). Cualquier otro fallo de `launchctl`, también el de `bootstrap`, termina con código distinto de 0 e indica el paso. Si `bootout` falla de verdad, el plist nuevo ya está escrito pero el servicio no se carga: corrige la causa y vuelve a instalar.
 - Si el fichero de entorno no existe, el script lo avisa e instala igualmente; el servicio saldrá con error hasta que lo crees.
 
 ## Comprobar, parar y reiniciar

@@ -449,6 +449,7 @@ BOOTOUT_NOT_LOADED = [
     ("113", ""),
     ("113", "Boot-out failed"),
     ("3", "Boot-out failed: Could not find service"),
+    ("3", "Boot-out failed: 3: No such process"),
 ]
 
 

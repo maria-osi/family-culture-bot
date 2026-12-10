@@ -6,7 +6,7 @@ El alcance cubre el descubrimiento y la recomendación de actividades respaldada
 
 ## Orden de entrega
 
-La aplicación arranca en local, carga el perfil piloto, valida los modelos de filtros y actividades y consulta su primera fuente municipal. La siguiente entrega es el paso 6, que aplicará los filtros, ordenará las coincidencias y eliminará los duplicados. Las dependencias se refieren a los pasos de esta tabla.
+La aplicación arranca en local, carga el perfil piloto y selecciona actividades de la agenda municipal. La siguiente entrega es el paso 7, el resumen semanal en Telegram. Las dependencias se refieren a los pasos de esta tabla.
 
 | Paso | Tipo y título propuesto | Objetivo | Depende de | Criterio de aceptación |
 | --- | --- | --- | --- | --- |
@@ -15,7 +15,7 @@ La aplicación arranca en local, carga el perfil piloto, valida los modelos de f
 | 3 | `chore` · Bootstrap the Python application | Preparar el paquete, el punto de entrada y las comprobaciones. | — | Una copia limpia instala y arranca la aplicación. Pasan `pytest`, Ruff y `lint-imports`. |
 | 4 | `feat` · Model family profiles and cultural activities | Definir el perfil, los filtros y la actividad normalizada. | 2, 3 | Cargar un perfil privado válido, rechazar configuraciones incoherentes y comprobar que el archivo real queda ignorado por Git. |
 | 5 | `feat` · Search trusted Madrid activity sources | Integrar primero una agenda oficial y ampliar la cobertura según lo observado en la tarea de Codex. | 1, 4 | Cada actividad conserva su enlace y procedencia. Una agenda vacía y un fallo de consulta generan resultados distintos. |
-| 6 | `feat` · Filter rank and deduplicate activities | Aplicar la política de edad, fecha, zona, presupuesto y repetición. | 4, 5 | Las pruebas comprueban casos elegibles e incompatibles, duplicados entre fuentes y actividades reenviables por cambios relevantes. |
+| 6 | `feat` · Filter rank and deduplicate activities | Filtrar por fecha, zona, edad y presupuesto, deduplicar y ordenar las fichas de la agenda municipal. | 4, 5 | Las pruebas comprueban la elegibilidad con datos normalizados, la deduplicación de sesiones equivalentes y el orden estable. |
 | 7 | `feat` · Send weekly recommendations in Telegram | Entregar el resumen del viernes al chat autorizado. | 2, 6 | El envío usa `Europe/Madrid`, incluye fecha, lugar, precio, edad y enlace cuando corresponde, y los reintentos evitan repetir envíos confirmados. |
 | 8 | `chore` · Deploy and validate the private bot | Operar el bot y comparar su resumen con el de Codex. | 7 | Completar dos viernes en paralelo y revisar cobertura, adecuación, enlaces y entrega. Si la comparación es satisfactoria, se podrá retirar la tarea de Codex. |
 | 9 | `feat` · Answer on-demand activity questions in Telegram | Añadir consultas en español con el mismo perfil y buscador. | 2, 8 | Una consulta de zona y fecha devuelve actividades verificables, solicita aclaración cuando hay ambigüedad y distingue entre una búsqueda sin coincidencias y un fallo de las fuentes. El flujo tiene una alternativa cuando Groq no está disponible. |
@@ -24,9 +24,9 @@ La aplicación arranca en local, carga el perfil piloto, valida los modelos de f
 
 **Telegram Bot API.** El bot será una aplicación Python en ejecución. Para el piloto usará `getUpdates` con long polling para recibir mensajes y `sendMessage` para responder o enviar el resumen al chat privado autorizado. Solo requiere conexiones salientes. El programador activará el envío de los viernes en una hora configurable de Madrid. [Referencia de Telegram Bot API](https://core.telegram.org/bots/api).
 
-**Fuentes de actividades.** El adaptador municipal consulta la agenda bajo demanda y devuelve fichas normalizadas con procedencia y enlace. Si la agenda está vacía, devuelve cero fichas y cero descartes. Si solo algunas entradas son inválidas, devuelve las fichas válidas y el número de descartes. Un fallo de acceso, una respuesta inválida o el descarte de todas las entradas generan un error técnico. El paso 6 aplicará la [política de búsqueda](../config/search_policy.yml) a las fichas obtenidas.
+**Fuentes de actividades.** El adaptador municipal consulta la agenda bajo demanda y devuelve fichas normalizadas con procedencia y enlace. Si la agenda está vacía, devuelve cero fichas y cero descartes. Si solo algunas entradas son inválidas, devuelve las fichas válidas y el número de descartes. Un fallo de acceso, una respuesta inválida o el descarte de todas las entradas generan un error técnico. La aplicación conserva el contador de descartes del adaptador y aplica los criterios disponibles de la [política de búsqueda](../config/search_policy.yml). La ampliación de cobertura del paso 5 permitirá comprobar la deduplicación entre fuentes.
 
-**Estado local.** En el piloto, `config/profiles.yml` conserva solo el nombre de su titular. Los filtros de consulta se usan durante la sesión. La deduplicación del catálogo se basa en los datos públicos de las actividades. Cualquier estado posterior de entrega deberá respetar el alcance del piloto, que excluye un historial personal persistente.
+**Estado local.** En el piloto, `config/profiles.yml` conserva solo el nombre de su titular. Los filtros de consulta se usan durante la sesión. La deduplicación del catálogo se basa en los datos públicos de las actividades. El paso 7 abordará la repetición de envíos y deberá respetar el alcance del piloto, que excluye un historial personal persistente.
 
 ### Una pregunta en el chat
 

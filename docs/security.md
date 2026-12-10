@@ -19,7 +19,7 @@ El modelo de amenazas describe los componentes y las mitigaciones previstos para
 | Registros del servicio | `~/Library/Logs/family-culture-bot/`, directorio con modo `700`, conservación propuesta de 56 días y purga manual | Solo los fallos de arranque y de configuración que el bot escribe en la salida de error (no tiene logging propio) y los avisos de `run-bot.sh`. Sirven para detectar incidentes y no deben contener datos personales. |
 | Código, dependencias y despliegue | Repositorio y servicio `launchd` en el Mac de la persona titular | Controlan el tratamiento y la disponibilidad del sistema. |
 
-Fuente: README.md; docs/ROADMAP.md; docs/CONSTITUTION.md, sección «Principios»; config/search_policy.yml
+Fuente: docs/USAGE.md; docs/CONFIGURATION.md; docs/ROADMAP.md; docs/CONSTITUTION.md, sección «Principios»; config/search_policy.yml
 
 ## Actores
 
@@ -31,7 +31,7 @@ Fuente: README.md; docs/ROADMAP.md; docs/CONSTITUTION.md, sección «Principios�
 | Atacante externo o usuario abusivo | Entradas del bot, enlaces y endpoints expuestos | Robar datos o credenciales, manipular respuestas o agotar recursos. |
 | Fuente externa comprometida | Contenido que el bot recopila | Introducir datos falsos o instrucciones maliciosas. |
 
-Fuente: README.md; docs/CONSTITUTION.md, sección «Datos personales»; entrevista (2026-12-04)
+Fuente: docs/USAGE.md; docs/CONFIGURATION.md; docs/CONSTITUTION.md, sección «Datos personales»; entrevista
 
 ## Amenazas y mitigaciones
 
@@ -50,7 +50,7 @@ Fuente: README.md; docs/CONSTITUTION.md, sección «Datos personales»; entrevis
 | T-11 | Fuga del token por errores, registros o trazas, incluida la ruta de la petición a Telegram | Token de Telegram | El adaptador traduce los fallos a errores propios sin token, sin identificador de chat, sin texto del resumen y sin la causa original. Los mensajes de configuración nombran la variable y no su valor, los scripts de `deploy/launchd/` no imprimen valores ni activan trazas, y un perfil privado inválido sale con código 2 con el mensaje fijo del error de dominio. Pruebas con un token ficticio comprueban su ausencia. |
 | T-12 | Manipulación, pérdida o lectura del fichero del registro | Registro local de envíos | Permisos solo para el propietario, exclusión de Git y contenido mínimo (fechas y huellas). Un fallo del registro detiene el envío con un error sin datos. El registro puede suprimirse borrando el fichero y el bot lo recrea vacío. |
 
-Fuente: README.md; config/search_policy.yml; docs/ROADMAP.md; docs/CONSTITUTION.md; entrevista (2026-12-04)
+Fuente: docs/USAGE.md; docs/CONFIGURATION.md; config/search_policy.yml; docs/ROADMAP.md; docs/CONSTITUTION.md; entrevista
 
 ## Riesgo residual
 
@@ -62,6 +62,6 @@ Queda un riesgo residual de duplicado: si Telegram acepta el mensaje y el bot no
 
 Para el piloto, la [DPIA](dpia.md#piloto-personal) define las comprobaciones pendientes de acceso, alojamiento y condiciones de terceros antes del uso real. Groq empieza con ejemplos sintéticos. La guía de operación recoge la revisión de registros y códigos de salida; queda por concretar el procedimiento completo de incidentes y notificación antes del primer despliegue.
 
-Fuente: entrevista (2026-12-04)
+Fuente: entrevista
 
 Documento orientativo: no certifica cumplimiento ni es asesoramiento jurídico.

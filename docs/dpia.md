@@ -82,7 +82,7 @@ El bot tratará el identificador necesario para mantener la conversación de Tel
 
 Las fuentes de actividades son agendas públicas y verificables. Para interpretar consultas, Groq recibirá una frase de búsqueda minimizada tras una revisión local de los campos que pueden salir. Para redactar explicaciones, recibirá únicamente hechos autorizados de actividades públicas. El nombre, los identificadores de Telegram, las direcciones privadas, el perfil completo y el historial se mantienen fuera de ambas solicitudes.
 
-Fuente: README.md; docs/ROADMAP.md; config/profiles.example.yml; config/search_policy.yml; entrevista (2026-12-04)
+Fuente: docs/USAGE.md; docs/CONFIGURATION.md; docs/ROADMAP.md; config/profiles.example.yml; config/search_policy.yml; entrevista
 
 ## 2. Necesidad y proporcionalidad en el alcance general
 
@@ -90,7 +90,7 @@ La finalidad exige conocer un área aproximada, la edad o franja de edad, las fe
 
 > **Hueco:** determinar y documentar la base jurídica de cada tratamiento antes de recoger datos; si se elige el consentimiento, definir su prueba, retirada y, cuando corresponda, la intervención de quien ejerza la patria potestad o tutela.
 
-Fuente: docs/CONSTITUTION.md, secciones «Principios» y «Datos personales»; entrevista (2026-12-04)
+Fuente: docs/CONSTITUTION.md, secciones «Principios» y «Datos personales»; entrevista
 
 ## 3. Riesgos para los derechos de los interesados
 
@@ -106,7 +106,7 @@ Fuente: docs/CONSTITUTION.md, secciones «Principios» y «Datos personales»; e
 | Suprimir o rectificar datos sin aplicar el bloqueo exigible. | Baja | Media | DP-13; LOPDGDD 32 |
 | Ampliar el sistema a tratamiento a gran escala de datos de menores sin revisar la DPIA. | Baja | Alta | DP-14; RGPD 35 |
 
-Fuente: docs/CONSTITUTION.md; README.md; data-protection-guideline, checklist v0.1.0; entrevista (2026-12-04)
+Fuente: docs/CONSTITUTION.md; docs/USAGE.md; docs/CONFIGURATION.md; data-protection-guideline, checklist v0.1.0; entrevista
 
 ## 4. Medidas previstas para el alcance general
 
@@ -122,7 +122,7 @@ Fuente: docs/CONSTITUTION.md; README.md; data-protection-guideline, checklist v0
 | Supresión y rectificación | Diseñar bloqueo con plazo y destrucción posterior cuando sea jurídicamente exigible. | Pendiente de análisis |
 | Cambio de escala o finalidad | Revisar la DPIA antes de ampliar usuarios, datos, fuentes personales o decisiones sobre personas. | Pendiente |
 
-Fuente: docs/CONSTITUTION.md, sección «Principios»; README.md; docs/ROADMAP.md; data-protection-guideline, checklist v0.1.0; entrevista (2026-12-04)
+Fuente: docs/CONSTITUTION.md, sección «Principios»; docs/USAGE.md; docs/CONFIGURATION.md; docs/ROADMAP.md; data-protection-guideline, checklist v0.1.0; entrevista
 
 > **Hueco:** completar la revisión de Groq antes de activar la interpretación externa con datos reales. La lista del piloto recoge las comprobaciones.
 
@@ -134,7 +134,7 @@ Fuente: docs/CONSTITUTION.md, sección «Principios»; README.md; docs/ROADMAP.m
 - **Retención documentada:** 56 días propuestos, con purga manual descrita en la [guía de operación](operations.md#registros-y-conservación).
 - **Ámbito y acceso:** solo la persona titular, con la sesión del Mac.
 
-Fuente: entrevista (2026-12-04)
+Fuente: entrevista
 
 > **Pendiente:** la primera ejecución real exige haber completado antes las comprobaciones previas de esta DPIA y ejecutar `check-secrets.sh` después para confirmar que los registros no contienen datos personales.
 
@@ -142,6 +142,6 @@ Fuente: entrevista (2026-12-04)
 
 La persona responsable del proyecto revisará esta evaluación antes del primer despliegue con familias y cuando cambien la finalidad, las categorías de datos, los destinatarios, el proveedor de IA, la escala o las decisiones automatizadas.
 
-Fuente: entrevista (2026-12-04)
+Fuente: entrevista
 
 Documento orientativo: no certifica cumplimiento ni es asesoramiento jurídico.

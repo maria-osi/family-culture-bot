@@ -383,9 +383,11 @@ def test_profile_areas_never_leave_the_process(
     assert len(telegram.requests) == 1
     outgoing = json.dumps(telegram.requests[0], ensure_ascii=False)
     text = telegram.requests[0]["body"]["text"]
-    # La ordenación se aplica, pero el mensaje no revela zonas ni orden.
+    # La ordenación se aplica con títulos genéricos, sin nombres de zona.
     assert text.index("Primera") < text.index("Segunda") < text.index("Tercera")
-    for marker in ("Centinela", "cercan", "orden", "zona", "proximidad"):
+    assert text.index("En tu zona") < text.index("Zonas cercanas")
+    assert text.index("Zonas cercanas") < text.index("Más lejos")
+    for marker in ("Centinela", "proximidad"):
         assert marker.lower() not in text.lower()
     assert [row[0] for row in rows(path, "weekly_deliveries")] == ["2026-12-11"]
     stored = rows(path, "delivered_activities")

@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 
 from family_culture_bot.domain.models import CulturalActivity, SearchFilters
 from family_culture_bot.domain.select_cultural_activities import (
+    find_proximity_level,
     select_cultural_activities,
 )
 
@@ -37,6 +38,7 @@ class CulturalActivitySummary:
     max_age_years: int | None = None
     price_eur: Decimal | None = None
     is_free: bool | None = None
+    proximity: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,7 +76,9 @@ def _to_cultural_activity(summary: CulturalActivitySummary) -> CulturalActivity:
     )
 
 
-def _to_activity_summary(activity: CulturalActivity) -> CulturalActivitySummary:
+def _to_activity_summary(
+    activity: CulturalActivity, proximity: int | None = None
+) -> CulturalActivitySummary:
     return CulturalActivitySummary(
         title=activity.title,
         start_date=activity.start_date,
@@ -88,6 +92,7 @@ def _to_activity_summary(activity: CulturalActivity) -> CulturalActivitySummary:
         max_age_years=activity.max_age_years,
         price_eur=activity.price_eur,
         is_free=activity.is_free,
+        proximity=proximity,
     )
 
 
@@ -121,7 +126,12 @@ def find_cultural_activities(
         reference_date=reference_date,
     )
     return ActivitySearchResult(
-        activities=tuple(_to_activity_summary(activity) for activity in selected),
+        activities=tuple(
+            _to_activity_summary(
+                activity, find_proximity_level(activity, domain_filters)
+            )
+            for activity in selected
+        ),
         rejected_count=agenda.rejected_count,
         agenda_was_empty=agenda_was_empty,
         failed_source_count=agenda.failed_source_count,

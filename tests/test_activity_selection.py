@@ -6,6 +6,7 @@ import pytest
 
 from family_culture_bot.domain.models import CulturalActivity, SearchFilters
 from family_culture_bot.domain.select_cultural_activities import (
+    find_proximity_level,
     select_cultural_activities,
 )
 
@@ -149,7 +150,6 @@ def test_ranks_activities_independently_of_input_order(
     confirmed_age = replace(
         ACTIVITY,
         title="Visita al museo",
-        start_date=NEXT_DAY,
         min_age_years=5,
         max_age_years=8,
         price_eur=Decimal(8),
@@ -197,13 +197,13 @@ def test_uses_completeness_then_public_fields_to_break_ranking_ties() -> None:
     )
     first_area = replace(morning, area="Centro", source_url="https://example.org/z")
     expected = (
-        complete_later,
         first_title,
         first_venue,
         first_area,
         morning,
         afternoon,
         unknown_time,
+        complete_later,
     )
 
     for ordering in (expected, reversed(expected)):
@@ -241,7 +241,7 @@ def test_deduplicates_activities_and_keeps_distinct_sessions() -> None:
         next_day,
         unknown_time,
     )
-    expected = (complete, midnight, afternoon, next_day, unknown_time)
+    expected = (complete, midnight, afternoon, unknown_time, next_day)
 
     for ordering in (activities, reversed(activities)):
         assert (
@@ -250,6 +250,28 @@ def test_deduplicates_activities_and_keeps_distinct_sessions() -> None:
             )
             == expected
         )
+
+
+def test_orders_by_date_first_then_by_proximity_within_each_date() -> None:
+    def make(title: str, area: str, day: date) -> CulturalActivity:
+        return replace(ACTIVITY, title=title, area=area, start_date=day)
+
+    far_early = make("Lejos temprano", "Otra", REFERENCE_DAY)
+    home_late = make("Casa tarde", "Centro", NEXT_DAY)
+    nearby_early = make("Cerca temprano", "Retiro", REFERENCE_DAY)
+    home_early = make("Casa temprano", "Centro", REFERENCE_DAY)
+    far_late = make("Lejos tarde", "Otra", NEXT_DAY)
+    filters = SearchFilters(home_area="Centro", nearby_areas=("Retiro",))
+
+    selected = select_cultural_activities(
+        (far_late, home_late, far_early, nearby_early, home_early),
+        filters,
+        reference_date=REFERENCE_DAY,
+    )
+
+    assert selected == (home_early, nearby_early, far_early, home_late, far_late)
+    assert [find_proximity_level(a, filters) for a in selected] == [0, 1, 2, 0, 2]
+    assert find_proximity_level(far_early, SearchFilters()) is None
 
 
 def test_breaks_representative_ties_even_when_links_match() -> None:

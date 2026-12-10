@@ -27,6 +27,7 @@ _VENUE_SYMBOL = "📍"
 _PRICE_SYMBOL = "💶"
 _AGE_SYMBOL = "👶"
 _LINK_SYMBOL = "🔗"
+_PROXIMITY_HEADINGS = ("🏠 En tu zona", "🚶 Zonas cercanas", "🚇 Más lejos")
 
 _MONTHS = (
     "enero",
@@ -179,11 +180,20 @@ def compose_weekly_digest(
         ),
     )
     included: list[CulturalActivitySummary] = []
+    previous: tuple[date, int | None] | None = None
     for activity in activities:
-        candidate = spans + (TextSpan("\n\n"),) + _activity_spans(activity)
+        group = (activity.start_date, activity.proximity)
+        heading: tuple[TextSpan, ...] = ()
+        if activity.proximity is not None and group != previous:
+            heading = (
+                TextSpan("\n\n"),
+                TextSpan(_PROXIMITY_HEADINGS[activity.proximity], bold=True),
+            )
+        candidate = spans + heading + (TextSpan("\n\n"),) + _activity_spans(activity)
         full_text = RichMessage(candidate + notice).plain_text
         if measure_length(full_text) > TELEGRAM_MESSAGE_LIMIT:
             break
         spans = candidate
+        previous = group
         included.append(activity)
     return WeeklyDigest(kind, RichMessage(spans + notice), tuple(included))

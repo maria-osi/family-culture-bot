@@ -132,6 +132,22 @@ def _proximity_level(
     return 1 if area in nearby_areas else 2
 
 
+def find_proximity_level(
+    activity: CulturalActivity, filters: SearchFilters
+) -> int | None:
+    """0 en la zona de residencia, 1 en zonas cercanas, 2 el resto.
+
+    Devuelve None si el perfil no define zonas.
+    """
+    if filters.home_area is None and not filters.nearby_areas:
+        return None
+    home_area = (
+        _normalized_text(filters.home_area) if filters.home_area is not None else None
+    )
+    nearby_areas = frozenset(_normalized_text(area) for area in filters.nearby_areas)
+    return _proximity_level(activity, home_area, nearby_areas)
+
+
 def _relevance_order(
     activity: CulturalActivity,
     filters: SearchFilters,
@@ -147,6 +163,7 @@ def _relevance_order(
     price = _effective_price(activity)
     # Todas las fichas comparten el nivel de confianza de la agenda municipal.
     return (
+        activity.start_date,
         _proximity_level(activity, home_area, nearby_areas),
         -age_limits,
         filters.prefer_free is True and price != 0,

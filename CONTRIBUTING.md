@@ -1,6 +1,6 @@
 # Contribuir
 
-Family Culture Bot es un proyecto privado de piloto personal con todos los derechos reservados ([LICENSE](LICENSE)). Las contribuciones se hacen solo por invitación de la persona titular.
+Family Culture Bot es un proyecto privado con todos los derechos reservados ([LICENSE](LICENSE)). Las contribuciones se hacen solo por invitación de la persona titular.
 
 Antes de empezar, lee el [objetivo y los principios](docs/CONSTITUTION.md) y el [mapa de capas](docs/ARCHITECTURE.md). El [README](README.md#instalación-y-arranque-local) explica la instalación.
 
@@ -9,7 +9,6 @@ Antes de empezar, lee el [objetivo y los principios](docs/CONSTITUTION.md) y el 
 - Cada cambio parte de una issue y se trabaja en `staging`, la rama base.
 - Se integra en `main` mediante pull request, que fusiona la persona titular con merge commit.
 - La documentación, los commits y las respuestas se escriben en español. Los identificadores del código y las claves de configuración, en inglés.
-- Los commits siguen el formato `tipo: descripción` (`feat`, `fix`, `docs`, `refactor`, `test`, `chore`) y referencian la issue.
 
 ## Comprobaciones
 

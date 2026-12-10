@@ -7,7 +7,7 @@ Fecha: 2026-12-04.
 
 La aplicación Python consulta bajo demanda la agenda cultural del Ayuntamiento de Madrid, normaliza sus fichas, descarta actividades caducadas o incompatibles con los filtros y ordena las coincidencias tras deduplicarlas. El bot envía por Telegram, sin recibir mensajes, el resumen de los viernes compuesto con plantillas, sin modelo de lenguaje. Distingue fichas encontradas, agenda vacía, búsqueda sin coincidencias, sin novedades y fallo de la fuente, y en este último caso lo comunica sin inventar fichas. En el piloto personal, el archivo YAML privado conserva solo el nombre de la persona adulta y queda fuera de Git. Los filtros se usan durante la consulta. El bot no guarda el chat en el registro y conserva solo un registro local de envíos confirmados (fecha del viernes y una huella por ficha) durante 56 días para no repetir fichas; la [DPIA](dpia.md#registro-local-de-envíos) lo detalla. La integración de Groq para consultas y redacción opcional corresponde a la fase de chatbot.
 
-El alojamiento del piloto se define por sus requisitos de acceso, región, conservación y eliminación. La [DPIA](dpia.md#piloto-personal) recoge la comprobación previa al uso real.
+El piloto se aloja en el Mac de la persona titular como servicio local de `launchd` ([guía de operación](operations.md)). Su alojamiento se define por sus requisitos de acceso, región, conservación y eliminación. La [DPIA](dpia.md#piloto-personal) recoge la comprobación previa al uso real.
 
 Fuente: README.md; docs/ROADMAP.md; docs/ARCHITECTURE.md; config/search_policy.yml; entrevista (2026-12-04)
 
@@ -33,11 +33,11 @@ Fuente: README.md; docs/ROADMAP.md; config/search_policy.yml; config/profiles.ex
 
 El proyecto ejecuta las pruebas automatizadas con `python -m pytest` y comprueba la calidad del código con `ruff check .` y `ruff format --check .`.
 
-Las pruebas de selección cubren fechas, compatibilidad de edad, distrito, presupuesto, orden y deduplicación con fichas normalizadas. La evaluación del bot desplegado comprobará también los enlaces y la fidelidad de las recomendaciones a las fuentes. La familia conserva la decisión final sobre cada actividad.
+Las pruebas de selección cubren fechas, compatibilidad de edad, distrito, presupuesto, orden y deduplicación con fichas normalizadas. La evaluación del bot desplegado comprobará también los enlaces y la fidelidad de las recomendaciones a las fuentes. La familia conserva la decisión final sobre cada actividad. La validación con envío real incluye la lista de comprobación de la [guía de operación](operations.md#lista-de-comprobación-del-primer-resumen-frente-a-codex), que compara el primer resumen con el de la tarea de Codex.
 
 > **Hueco:** definir un conjunto de casos de evaluación, umbrales de aceptación y métricas antes del primer despliegue.
 
-> **Hueco:** no hay monitoreo local de trazas; definir contenido, acceso y retención antes de activarlo.
+El único monitoreo son los registros locales del servicio `launchd`: el bot no tiene logging propio: solo escribe en stderr los fallos de arranque y de configuración, más los avisos de `run-bot.sh`, sin datos personales, con acceso de la persona titular y conservación propuesta de 56 días con purga manual. No hay alertas automáticas. El fichero de entorno con el token y el chat se guarda con modo 600 fuera del repositorio; el riesgo residual de que una copia de seguridad lo incluya se describe en [seguridad](security.md).
 
 Fuente: config/search_policy.yml; AGENTS.md, sección «Comandos»; entrevista (2026-12-04)
 

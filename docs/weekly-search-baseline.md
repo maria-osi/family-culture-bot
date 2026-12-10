@@ -45,6 +45,8 @@ El mensaje identifica las fuentes comprobadas y las lagunas que siguen abiertas.
 
 ## Lista de comparación del piloto
 
+La [guía de operación](operations.md#lista-de-comprobación-del-primer-resumen-frente-a-codex) resume esta lista para aplicarla al primer resumen real.
+
 - [ ] Fijar para ambos resúmenes la misma ventana con fechas de inicio y fin y los mismos filtros de zona, edad, tipos de actividad y presupuesto cuando corresponda. Aplicar el mismo criterio de partida para las actividades ya comunicadas. Registrar los parámetros comunes sin copiar datos del perfil.
 - [ ] Comparar la cobertura de fuentes y actividades. Registrar las fuentes comprobadas, las pendientes o incompletas y las actividades presentes en ambos resúmenes o solo en uno.
 - [ ] Comprobar la adecuación a los filtros y las reglas de selección. Revisar fecha, hora, lugar, edad, precio, duplicados, actividades ya comunicadas y datos sin confirmar. Anotar los motivos de descarte que se puedan verificar.

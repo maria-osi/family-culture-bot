@@ -100,3 +100,7 @@ lint-imports
 ```
 
 Import Linter analiza la copia importable del paquete. Reinstala el paquete después de editar las fuentes o usa `python -m pip install -e '.[dev]'` para desarrollar con una instalación editable.
+
+## Licencia y contribuciones
+
+Todos los derechos reservados ([LICENSE](LICENSE)). Los datos de terceros y sus licencias constan en [NOTICE](NOTICE). Para colaborar, consulta [CONTRIBUTING.md](CONTRIBUTING.md).

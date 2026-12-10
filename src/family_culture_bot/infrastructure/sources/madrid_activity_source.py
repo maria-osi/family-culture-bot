@@ -10,6 +10,7 @@ from family_culture_bot.application.find_cultural_activities import (
     ActivitySourceError,
     CulturalActivitySummary,
 )
+from family_culture_bot.domain.detect_recommended_age import detect_recommended_age
 from family_culture_bot.domain.models import CulturalActivity
 
 _AGENDA_HOST = "datos.madrid.es"
@@ -106,8 +107,13 @@ def _activity_summary(entry: object) -> CulturalActivitySummary:
     event = _agenda_object(entry)
     start_date = _local_date(event.get("dtstart"))
     free = event.get("free")
+    title = _required_text(event.get("title"))
+    description = event.get("description")
+    age = detect_recommended_age(
+        title, description if isinstance(description, str) else None
+    )
     activity = CulturalActivity(
-        title=_required_text(event.get("title")),
+        title=title,
         start_date=start_date,
         venue=_required_text(event.get("event-location")),
         area=_district(event.get("address")),
@@ -116,6 +122,8 @@ def _activity_summary(entry: object) -> CulturalActivitySummary:
         end_date=_end_date(event.get("dtend"), start_date),
         start_time=_start_time(event.get("time")),
         is_free=True if type(free) is int and free == 1 else None,
+        min_age_years=age.min_years if age else None,
+        max_age_years=age.max_years if age else None,
     )
     return CulturalActivitySummary(
         title=activity.title,
@@ -127,6 +135,8 @@ def _activity_summary(entry: object) -> CulturalActivitySummary:
         end_date=activity.end_date,
         start_time=activity.start_time,
         is_free=activity.is_free,
+        min_age_years=activity.min_age_years,
+        max_age_years=activity.max_age_years,
     )
 
 

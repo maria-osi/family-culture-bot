@@ -114,6 +114,19 @@ def _format_price(activity: CulturalActivitySummary) -> str:
     return _UNCONFIRMED
 
 
+def _format_age(activity: CulturalActivitySummary) -> str:
+    low, high = activity.min_age_years, activity.max_age_years
+    if low is None and high is None:
+        return _UNDETECTED
+    if low is None:
+        return f"hasta {high} años"
+    if high is None:
+        return f"a partir de {low} años"
+    if low == high:
+        return f"{low} {'año' if low == 1 else 'años'}"
+    return f"de {low} a {high} años"
+
+
 def _is_linkable(url: str) -> bool:
     return len(url) <= _MAX_URL and url.lower().startswith(_ALLOWED_SCHEMES)
 
@@ -125,7 +138,7 @@ def _activity_spans(activity: CulturalActivitySummary) -> tuple[TextSpan, ...]:
             f"\n{_DATE_SYMBOL} {_format_when(activity)}"
             f"\n{_VENUE_SYMBOL} {_truncate(activity.venue, _MAX_VENUE)}"
             f"\n{_PRICE_SYMBOL} {_format_price(activity)}"
-            f"\n{_AGE_SYMBOL} {_UNDETECTED}"
+            f"\n{_AGE_SYMBOL} {_format_age(activity)}"
         ),
     ]
     if _is_linkable(activity.source_url):

@@ -8,9 +8,15 @@ from family_culture_bot.application.answer_activity_question import (
     InterpretedActivityQuestion,
     QueryInterpreter,
 )
-from family_culture_bot.domain.activity_question import AreaMap
+from family_culture_bot.domain.activity_question import (
+    ActivityQuestion,
+    AreaMap,
+    ClarificationReason,
+    QuestionClarification,
+)
 from family_culture_bot.infrastructure.interpreter.local_query_interpreter import (
     LocalQueryInterpreter,
+    map_activity_question_result,
 )
 
 MONDAY = date(2026, 12, 7)
@@ -84,3 +90,21 @@ def test_home_area_narrows_the_search_in_memory() -> None:
     )
 
     assert result == InterpretedActivityQuestion(MONDAY, MONDAY, "Hortaleza")
+
+
+def test_shared_mapping_translates_questions_and_every_clarification() -> None:
+    assert map_activity_question_result(
+        ActivityQuestion(MONDAY, MONDAY, "Centro")
+    ) == InterpretedActivityQuestion(MONDAY, MONDAY, "Centro")
+    expected = {
+        ClarificationReason.UNKNOWN_AREA: ClarificationTopic.AREA,
+        ClarificationReason.AMBIGUOUS_AREA: ClarificationTopic.AREA,
+        ClarificationReason.UNCLEAR_DATE: ClarificationTopic.DATE,
+        ClarificationReason.PAST_DATE: ClarificationTopic.DATE,
+        ClarificationReason.MISSING_HOME_AREA: ClarificationTopic.HOME_AREA,
+    }
+    assert set(expected) == set(ClarificationReason)
+    for reason, topic in expected.items():
+        assert map_activity_question_result(
+            QuestionClarification(reason)
+        ) == ClarificationRequest(topic)

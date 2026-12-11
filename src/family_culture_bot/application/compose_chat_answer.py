@@ -16,6 +16,11 @@ from family_culture_bot.application.rich_message import (
     TextSpan,
 )
 
+AI_INTERPRETATION_NOTICE = (
+    "Esta pregunta se ha interpretado con un modelo de IA. "
+    "Las actividades salen de las agendas municipales."
+)
+
 
 class ChatAnswerKind(Enum):
     ACTIVITIES = "ACTIVITIES"
@@ -113,12 +118,15 @@ def compose_activity_answer(
     end_date: date,
     *,
     partial_failure: bool = False,
+    ai_interpreted: bool = False,
 ) -> RichMessage:
     notice = (
         (TextSpan("\n\n" + PARTIAL_FAILURE_NOTICE),)
         if partial_failure and kind is not ChatAnswerKind.SOURCE_FAILURE
         else ()
     )
+    if ai_interpreted:
+        notice += (TextSpan("\n\n" + AI_INTERPRETATION_NOTICE),)
     if kind is not ChatAnswerKind.ACTIVITIES:
         return RichMessage((TextSpan(_ANSWER_TEXTS[kind]),) + notice)
     if not activities:

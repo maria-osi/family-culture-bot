@@ -11,11 +11,15 @@ El bot corre como un LaunchAgent de `launchd` en el Mac de la persona titular. A
 
 ## Fichero de entorno
 
-El token y el identificador del chat viven solo en un fichero fuera del repositorio, en `~/Library/Application Support/family-culture-bot/bot.env`. El servicio lee siempre esa ruta.
+El token, el identificador del chat y, si la usas, la clave de Groq viven solo en un fichero fuera del repositorio, en `~/Library/Application Support/family-culture-bot/bot.env`. El servicio lee siempre esa ruta.
 
 1. Crea el directorio y el fichero con acceso solo para tu usuario (`umask 077`, modo `600`).
-2. Escribe una variable por línea con la sintaxis `NOMBRE=valor` de `.env.example`: `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` con valor (obligatorias), y si quieres `WEEKLY_SEND_TIME` y `DELIVERY_LOG_PATH`.
+2. Escribe una variable por línea con la sintaxis `NOMBRE=valor` de `.env.example`: `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` con valor (obligatorias), y si quieres `WEEKLY_SEND_TIME`, `DELIVERY_LOG_PATH` y las variables de Groq (`GROQ_ENABLED`, `GROQ_API_KEY` y `GROQ_MODEL`). En el piloto, la titular encendió Groq con datos reales el 2026-12-11 por decisión propia, con comprobaciones abiertas en la [DPIA](dpia.md#groq-en-las-preguntas-del-chat).
 3. Comprueba el modo con `stat -f '%Lp' <ruta>`: debe mostrar `600`.
+
+### Apagar Groq
+
+Quita la línea `GROQ_ENABLED=true` de `bot.env` y reinicia el servicio con `launchctl kickstart -k gui/$(id -u)/local.family-culture-bot` ([Comprobar, parar y reiniciar](#comprobar-parar-y-reiniciar)). Sin esa línea, las preguntas que el intérprete local no resuelve reciben su aclaración y no salen a Groq.
 
 Si el fichero no define ninguna de las dos variables obligatorias, o las deja vacías, el bot arranca en modo local, imprime que la base está disponible y termina con código 0. `launchd` no reinicia tras un 0 y el servicio queda parado sin avisar: comprueba el estado con `launchctl print` tras instalar. Si falta solo una, sale con 2 y entra en el bucle descrito más abajo.
 
@@ -60,7 +64,7 @@ Tras una parada con `bootout` el servicio no vuelve hasta que lo cargues de nuev
 ## Registros y conservación
 
 - **Ubicación:** `~/Library/Logs/family-culture-bot/`, con la salida estándar y la de error del bot.
-- **Contenido:** el bot no tiene logging propio: escribe en la salida de error solo los fallos de arranque y de configuración, que nombran la variable o la ruta; los mensajes fijos del mapa de zonas inválido, del token que Telegram rechaza (nombra `TELEGRAM_BOT_TOKEN`) y de un fallo inesperado del proceso, y los avisos de `run-bot.sh`. No incluyen nombre, chat, pregunta, texto del resumen ni token. Compruébalo con `check-secrets.sh`.
+- **Contenido:** el bot no tiene logging propio: escribe en la salida de error solo los fallos de arranque y de configuración, que nombran la variable o la ruta; los mensajes fijos del mapa de zonas inválido, del token que Telegram rechaza (nombra `TELEGRAM_BOT_TOKEN`) y de un fallo inesperado del proceso, y los avisos de `run-bot.sh`. No incluyen nombre, chat, pregunta, texto del resumen, token ni clave de Groq; un fallo de Groq no escribe nada. Compruébalo con `check-secrets.sh`.
 - **Conservación propuesta:** 56 días, el mismo plazo que el registro de envíos. No hay rotación automática: la purga es manual. Hazla al menos una vez al mes, con el servicio parado (`bootout`): purgar con el servicio en marcha puede desvincular un registro abierto. Vuelve a cargarlo con `install.sh`.
 
 ```bash
@@ -71,7 +75,7 @@ Para vaciar el registro del todo, para el servicio y borra los ficheros del dire
 
 ## Revisar incidentes
 
-Lee los registros tras cada viernes y tras cualquier reinicio inesperado. Si ves un traceback, un token o un chat en un registro, o un envío a un chat que no es el tuyo, trátalo como incidente: para el servicio, ejecuta `check-secrets.sh`, rota el token con BotFather y evalúalo según [docs/security.md](security.md) y la [DPIA](dpia.md).
+Lee los registros tras cada viernes y tras cualquier reinicio inesperado. Si ves un traceback, un token, una clave o un chat en un registro, o un envío a un chat que no es el tuyo, trátalo como incidente: para el servicio, ejecuta `check-secrets.sh`, rota el token con BotFather (y la clave de Groq en su consola, si aparece) y evalúalo según [docs/security.md](security.md) y la [DPIA](dpia.md).
 
 Códigos de salida del bot: `0` normal, `1` fallo del registro de envíos o fallo inesperado del proceso, `2` configuración incompleta o inválida, incluido el mapa de zonas, o token rechazado por Telegram (véase el [uso](USAGE.md#códigos-de-salida)). `run-bot.sh` añade el `78` si falta el fichero de entorno, no tiene modo `600` o no existe el intérprete. Con el fichero de entorno sin las dos variables obligatorias, el bot sale con `0` y el servicio no se reinicia (véase «Fichero de entorno»).
 
@@ -114,7 +118,7 @@ La hace la persona titular, no ningún agente, con el token y el chat reales.
 3. Comprueba con `launchctl print` que el servicio está cargado. Cierra sesión e inicia otra vez: el bot arranca solo.
 4. Termina el proceso a la fuerza con `kill -9 <pid>` (el pid sale de `launchctl print`). `launchd` lo reinicia en menos de un minuto. Comprueba el reinicio con `launchctl print` (nuevo pid) y el registro.
 5. Fuerza el envío: un viernes después de `WEEKLY_SEND_TIME` sin envío confirmado y con el registro de envíos vacío, o fija `WEEKLY_SEND_TIME` en una hora ya pasada ese viernes. Debe llegar al chat autorizado un resumen con fecha, lugar, precio, la edad (detectada del texto de la ficha o «sin detectar») y el enlace como la palabra «Más información» con hipervínculo, sin la URL a la vista.
-6. Ejecuta `deploy/launchd/check-secrets.sh`. Busca el token y el chat del fichero de entorno en el repositorio y en los registros, imprime solo rutas y resume; sale con 1 si hay coincidencias, con 2 si falla la búsqueda y con 78 si el fichero de entorno falta o no tiene modo `600`. Una coincidencia por un chat numérico corto puede ser un falso positivo: revisa los ficheros que nombra.
+6. Ejecuta `deploy/launchd/check-secrets.sh`. Busca el token, el chat y `GROQ_API_KEY` del fichero de entorno en el repositorio y en los registros, imprime solo rutas y resume; si una de esas variables falta o está vacía, avisa de que no la comprueba y sigue con las demás; sale con 1 si hay coincidencias, con 2 si falla la búsqueda y con 78 si el fichero de entorno falta o no tiene modo `600`. Una coincidencia por un chat numérico corto puede ser un falso positivo: revisa los ficheros que nombra.
 
 ## Lista de comprobación del primer resumen frente a Codex
 

@@ -1,0 +1,76 @@
+# Synthetic questions only: fictional text, no real people or data.
+# Zones come from config/areas.yml. Dates are ISO (YYYY-MM-DD).
+# The local interpreter asks for clarification (area or date) on every question.
+cases:
+  - question: "¿Qué hay el sábado en Centro?"
+    today: "2026-12-07"
+    expected: {district: Centro, start_date: "2026-12-12", end_date: "2026-12-12"}
+  - question: "Planes con niños el domingo por Retiro"
+    today: "2026-12-07"
+    expected: {district: Retiro, start_date: "2026-12-13", end_date: "2026-12-13"}
+  - question: "¿Hay algo para el finde en Arganzuela?"
+    today: "2026-12-07"
+    expected: {district: Arganzuela, start_date: "2026-12-12", end_date: "2026-12-13"}
+  - question: "Actividades el fin de semana en Hortaleza"
+    today: "2026-12-07"
+    expected: {district: Hortaleza, start_date: "2026-12-12", end_date: "2026-12-13"}
+  - question: "¿Qué se puede hacer el viernes por Sanchinarro?"
+    today: "2026-12-07"
+    expected: {district: Hortaleza, start_date: "2026-12-11", end_date: "2026-12-11"}
+  - question: "Teatro infantil el jueves en Valdebebas"
+    today: "2026-12-07"
+    expected: {district: Hortaleza, start_date: "2026-12-10", end_date: "2026-12-10"}
+  - question: "¿Hay cuentacuentos el martes?"
+    today: "2026-12-07"
+    expected: {district: null, start_date: "2026-12-08", end_date: "2026-12-08"}
+  - question: "Un taller el lunes que viene en Centro"
+    today: "2026-12-07"
+    expected: {district: Centro, start_date: "2026-12-14", end_date: "2026-12-14"}
+  - question: "¿Qué hay en Retiro la semana próxima?"
+    today: "2026-12-07"
+    expected: {district: Retiro, start_date: "2026-12-14", end_date: "2026-12-20"}
+  - question: "¿Qué hay el 15 de diciembre en Retiro?"
+    today: "2026-12-07"
+    expected: {district: Retiro, start_date: "2026-12-15", end_date: "2026-12-15"}
+  - question: "Algo para el 20 de diciembre por Arganzuela"
+    today: "2026-12-07"
+    expected: {district: Arganzuela, start_date: "2026-12-20", end_date: "2026-12-20"}
+  - question: "Música para niños el 24 de diciembre en Centro"
+    today: "2026-12-07"
+    expected: {district: Centro, start_date: "2026-12-24", end_date: "2026-12-24"}
+  - question: "Una obra el sábado que viene en Valdebebas"
+    today: "2026-12-07"
+    expected: {district: Hortaleza, start_date: "2026-12-12", end_date: "2026-12-12"}
+  - question: "El domingo en Centro, ¿qué hay?"
+    today: "2026-12-12"
+    expected: {district: Centro, start_date: "2026-12-13", end_date: "2026-12-13"}
+  - question: "¿Qué hay el miércoles en mi zona?"
+    today: "2026-12-07"
+    home_area: Centro
+    expected: {district: Centro, start_date: "2026-12-09", end_date: "2026-12-09"}
+  - question: "¿Qué hay en mi barrio el sábado?"
+    today: "2026-12-07"
+    home_area: Retiro
+    expected: {district: Retiro, start_date: "2026-12-12", end_date: "2026-12-12"}
+  - question: "Algo en mi zona el domingo"
+    today: "2026-12-07"
+    home_area: Hortaleza
+    expected: {district: Hortaleza, start_date: "2026-12-13", end_date: "2026-12-13"}
+  - question: "¿Qué hay en Narnia el sábado?"
+    today: "2026-12-07"
+    expected: {clarification: AREA}
+  - question: "Actividades hoy en Villanueva del Sueño"
+    today: "2026-12-07"
+    expected: {clarification: AREA}
+  - question: "¿Qué hay en Centro cuando haya tiempo?"
+    today: "2026-12-07"
+    expected: {clarification: DATE}
+  - question: "Algo en Retiro por Navidad"
+    today: "2026-12-07"
+    expected: {clarification: DATE}
+  - question: "Planes en Hortaleza el año que viene"
+    today: "2026-12-07"
+    expected: {clarification: DATE}
+  - question: "¿Qué hay el 1 de diciembre en Centro?"
+    today: "2026-12-07"
+    expected: {clarification: DATE}

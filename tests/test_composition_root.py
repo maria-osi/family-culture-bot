@@ -3,6 +3,7 @@ import time as clock_time
 from datetime import date, datetime, time
 from pathlib import Path
 from types import SimpleNamespace
+from typing import ClassVar
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -14,6 +15,10 @@ from family_culture_bot.application.find_family_profile import (
 )
 from family_culture_bot.domain.activity_question import AreaMap
 from family_culture_bot.domain.errors import ErrorLabel, ErrorReason, domain_error
+from family_culture_bot.infrastructure.groq.groq_query_interpreter import (
+    DEFAULT_GROQ_MODEL,
+    GroqQueryInterpreter,
+)
 from family_culture_bot.infrastructure.interpreter.local_query_interpreter import (
     LocalQueryInterpreter,
 )
@@ -503,46 +508,144 @@ def test_both_loops_share_the_stop_signal(recorder: Recorder) -> None:
     assert recorder.schedule["should_stop"]() is True
 
 
-def test_main_uses_local_interpreter_without_groq_key(
-    recorder: Recorder, monkeypatch: pytest.MonkeyPatch
-) -> None:
+class SpyEnvironment(dict):
+    def __init__(self, *args) -> None:
+        super().__init__(*args)
+        self.reads: list[str] = []
+
+    def get(self, key, default=None):
+        self.reads.append(key)
+        return super().get(key, default)
+
+    def __getitem__(self, key):
+        self.reads.append(key)
+        return super().__getitem__(key)
+
+    @property
+    def groq_reads(self) -> list[str]:
+        return [name for name in self.reads if "GROQ" in name]
+
+
+GROQ_KEY = "gsk_FAKE-key-for-tests-only"
+
+
+class FakeGroq:
+    """Sustituye al intérprete de Groq y anota cómo se construye."""
+
+    built: ClassVar[list[tuple]]
+
+    def __init__(self, api_key, model, area_map) -> None:
+        type(self).built.append((api_key, model, area_map))
+
+
+@pytest.fixture
+def fake_groq(monkeypatch: pytest.MonkeyPatch) -> type[FakeGroq]:
+    class RecordedGroq(FakeGroq):
+        built: ClassVar[list[tuple]] = []
+
+    monkeypatch.setattr(root, "GroqQueryInterpreter", RecordedGroq)
+    return RecordedGroq
+
+
+def start_and_ask(recorder: Recorder, monkeypatch, environ) -> dict:
     calls = capture_answers(monkeypatch)
-    environ = complete()
-
-    class SpyEnvironment(dict):
-        def __init__(self, *args) -> None:
-            super().__init__(*args)
-            self.reads: list[str] = []
-
-        def get(self, key, default=None):
-            self.reads.append(key)
-            return super().get(key, default)
-
-        def __getitem__(self, key):
-            self.reads.append(key)
-            return super().__getitem__(key)
-
-    spy = SpyEnvironment(environ)
-
-    assert root.main(spy) == 0
+    assert root.main(environ) == 0
     recorder.updates["answer_question"](QUESTION)
-
     (call,) = calls
+    return call
+
+
+def test_without_groq_enabled_reads_no_other_groq_variable(
+    recorder: Recorder, monkeypatch: pytest.MonkeyPatch, fake_groq
+) -> None:
+    spy = SpyEnvironment(complete(GROQ_API_KEY=GROQ_KEY, GROQ_MODEL="modelo"))
+
+    call = start_and_ask(recorder, monkeypatch, spy)
+
     assert isinstance(call["interpreter"], LocalQueryInterpreter)
-    assert not any("GROQ" in name for name in spy.reads)
+    assert call["fallback_interpreter"] is None
+    assert set(spy.groq_reads) == {"GROQ_ENABLED"}
+    assert fake_groq.built == []
     assert recorder.area_map_reads == 1
 
 
-def test_source_code_does_not_reference_groq() -> None:
-    package = Path(root.__file__).parent
+def test_groq_enabled_without_key_uses_local_interpreter(
+    recorder: Recorder, monkeypatch: pytest.MonkeyPatch, fake_groq
+) -> None:
+    spy = SpyEnvironment(
+        complete(GROQ_ENABLED="true", GROQ_API_KEY="  ", GROQ_MODEL="modelo")
+    )
 
-    offenders = [
-        path.name
-        for path in package.rglob("*.py")
-        if "groq" in path.read_text(encoding="utf-8").lower()
-    ]
+    call = start_and_ask(recorder, monkeypatch, spy)
 
-    assert offenders == []
+    assert isinstance(call["interpreter"], LocalQueryInterpreter)
+    assert call["fallback_interpreter"] is None
+    assert set(spy.groq_reads) == {"GROQ_ENABLED", "GROQ_API_KEY"}
+    assert fake_groq.built == []
+
+
+def test_groq_enabled_with_key_wires_fallback_with_default_model(
+    recorder: Recorder, monkeypatch: pytest.MonkeyPatch, fake_groq
+) -> None:
+    environ = complete(GROQ_ENABLED=" TRUE ", GROQ_API_KEY=GROQ_KEY, GROQ_MODEL="")
+
+    call = start_and_ask(recorder, monkeypatch, environ)
+
+    assert isinstance(call["interpreter"], LocalQueryInterpreter)
+    assert isinstance(call["fallback_interpreter"], fake_groq)
+    ((api_key, model, area_map),) = fake_groq.built
+    assert (api_key, model) == (GROQ_KEY, DEFAULT_GROQ_MODEL)
+    assert model == "openai/gpt-oss-20b"
+    assert area_map is call["interpreter"]._area_map
+
+
+def test_groq_model_and_key_are_trimmed_and_model_is_configurable(
+    recorder: Recorder, monkeypatch: pytest.MonkeyPatch, fake_groq
+) -> None:
+    environ = complete(
+        GROQ_ENABLED="true", GROQ_API_KEY=f" {GROQ_KEY} ", GROQ_MODEL=" modelo-x "
+    )
+
+    start_and_ask(recorder, monkeypatch, environ)
+
+    ((api_key, model, _),) = fake_groq.built
+    assert (api_key, model) == (GROQ_KEY, "modelo-x")
+
+
+def test_real_groq_interpreter_is_built_when_enabled(
+    recorder: Recorder, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    environ = complete(GROQ_ENABLED="true", GROQ_API_KEY=GROQ_KEY)
+
+    call = start_and_ask(recorder, monkeypatch, environ)
+
+    assert isinstance(call["fallback_interpreter"], GroqQueryInterpreter)
+
+
+@pytest.mark.parametrize("value", ["1", "yes", "on", "false", "truee", "", "  "])
+def test_other_groq_enabled_values_keep_local_interpreter(
+    recorder: Recorder, monkeypatch: pytest.MonkeyPatch, fake_groq, value: str
+) -> None:
+    spy = SpyEnvironment(
+        complete(GROQ_ENABLED=value, GROQ_API_KEY=GROQ_KEY, GROQ_MODEL="modelo")
+    )
+
+    call = start_and_ask(recorder, monkeypatch, spy)
+
+    assert call["fallback_interpreter"] is None
+    assert set(spy.groq_reads) == {"GROQ_ENABLED"}
+    assert fake_groq.built == []
+
+
+def test_local_startup_reads_no_groq_variable(recorder: Recorder) -> None:
+    spy = SpyEnvironment(
+        {"GROQ_ENABLED": "true", "GROQ_API_KEY": GROQ_KEY, "GROQ_MODEL": "modelo"}
+    )
+
+    assert root.main(spy) == 0
+
+    assert spy.groq_reads == []
+    assert recorder.built == []
 
 
 @pytest.mark.parametrize(

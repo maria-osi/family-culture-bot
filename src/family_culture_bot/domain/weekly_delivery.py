@@ -15,6 +15,13 @@ def find_delivery_window(delivery_date: date) -> tuple[date, date]:
     return delivery_date, delivery_date + timedelta(days=_DELIVERY_WINDOW_DAYS - 1)
 
 
+def find_next_delivery_date(day: date) -> date:
+    """Devuelve el primer viernes igual o posterior a `day`."""
+    if type(day) is not date:
+        raise domain_error(ErrorLabel.DELIVERY_DATE, ErrorReason.INVALID)
+    return day + timedelta(days=(_FRIDAY - day.weekday()) % 7)
+
+
 def find_activity_fingerprint(source_url: str, start_date: date) -> str:
     material = f"{source_url}\n{start_date.isoformat()}"
     return sha256(material.encode("utf-8")).hexdigest()

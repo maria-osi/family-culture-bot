@@ -14,8 +14,12 @@ El bot corre como un LaunchAgent de `launchd` en el Mac de la persona titular. A
 El token, el identificador del chat y, si la usas, la clave de Groq viven solo en un fichero fuera del repositorio, en `~/Library/Application Support/family-culture-bot/bot.env`. El servicio lee siempre esa ruta.
 
 1. Crea el directorio y el fichero con acceso solo para tu usuario (`umask 077`, modo `600`).
-2. Escribe una variable por línea con la sintaxis `NOMBRE=valor` de `.env.example`: `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` con valor (obligatorias), y si quieres `WEEKLY_SEND_TIME`, `DELIVERY_LOG_PATH` y las variables de Groq (`GROQ_ENABLED`, `GROQ_API_KEY` y `GROQ_MODEL`). Con datos reales, deja `GROQ_ENABLED` apagado hasta completar las comprobaciones de Groq de la [DPIA](dpia.md#comprobaciones-antes-de-usar-datos-reales).
+2. Escribe una variable por línea con la sintaxis `NOMBRE=valor` de `.env.example`: `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` con valor (obligatorias), y si quieres `WEEKLY_SEND_TIME`, `DELIVERY_LOG_PATH` y las variables de Groq (`GROQ_ENABLED`, `GROQ_API_KEY` y `GROQ_MODEL`). En el piloto, la titular encendió Groq con datos reales el 2026-12-11 por decisión propia, con comprobaciones abiertas en la [DPIA](dpia.md#groq-en-las-preguntas-del-chat).
 3. Comprueba el modo con `stat -f '%Lp' <ruta>`: debe mostrar `600`.
+
+### Apagar Groq
+
+Quita la línea `GROQ_ENABLED=true` de `bot.env` y reinicia el servicio con `launchctl kickstart -k gui/$(id -u)/local.family-culture-bot` ([Comprobar, parar y reiniciar](#comprobar-parar-y-reiniciar)). Sin esa línea, las preguntas que el intérprete local no resuelve reciben su aclaración y no salen a Groq.
 
 Si el fichero no define ninguna de las dos variables obligatorias, o las deja vacías, el bot arranca en modo local, imprime que la base está disponible y termina con código 0. `launchd` no reinicia tras un 0 y el servicio queda parado sin avisar: comprueba el estado con `launchctl print` tras instalar. Si falta solo una, sale con 2 y entra en el bucle descrito más abajo.
 

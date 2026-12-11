@@ -34,7 +34,7 @@ cp .env.example .env
 | `TELEGRAM_CHAT_ID` | Chat privado autorizado, el único que recibe el resumen y cuyas preguntas se responden. Obligatoria. |
 | `WEEKLY_SEND_TIME` | Hora del envío del viernes (`Europe/Madrid`). Por defecto `09:00`. |
 | `DELIVERY_LOG_PATH` | Registro local de envíos. Por defecto `data/delivery_log.db`. |
-| `GROQ_ENABLED` | Opcional. `true` activa Groq para interpretar las preguntas del chat que el intérprete local no resuelve; cualquier otro valor lo deja apagado. Con datos reales, mantenlo apagado hasta completar las comprobaciones de la [DPIA](docs/dpia.md#comprobaciones-antes-de-usar-datos-reales). |
+| `GROQ_ENABLED` | Opcional. `true` activa Groq para interpretar las preguntas del chat que el intérprete local no resuelve; cualquier otro valor lo deja apagado. En el piloto está encendido con datos reales desde el 2026-12-11 por decisión de la titular, con comprobaciones abiertas; la [DPIA](docs/dpia.md#groq-en-las-preguntas-del-chat) recoge qué sale a Groq y qué sigue abierto, y la [guía de operación](docs/operations.md#apagar-groq), cómo apagarlo. |
 | `GROQ_API_KEY` | Opcional. Clave de la API de Groq. Sin ella, Groq queda apagado aunque `GROQ_ENABLED` valga `true`. |
 | `GROQ_MODEL` | Opcional. Modelo de Groq. Por defecto `openai/gpt-oss-20b`. |
 

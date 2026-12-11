@@ -89,10 +89,12 @@ class Sender:
 class Interpreter:
     def __init__(self, result: InterpretedActivityQuestion | ClarificationRequest):
         self.result = result
-        self.questions: list[tuple[str, date]] = []
+        self.questions: list[tuple[str, date, str | None]] = []
 
-    def interpret_activity_question(self, question: str, *, today: date):
-        self.questions.append((question, today))
+    def interpret_activity_question(
+        self, question: str, *, today: date, home_area: str | None
+    ):
+        self.questions.append((question, today, home_area))
         return self.result
 
 
@@ -239,6 +241,7 @@ def test_age_band_of_the_profile_filters_cards() -> None:
     [
         (ClarificationTopic.AREA, ChatAnswerKind.AREA_CLARIFICATION),
         (ClarificationTopic.DATE, ChatAnswerKind.DATE_CLARIFICATION),
+        (ClarificationTopic.HOME_AREA, ChatAnswerKind.HOME_AREA_CLARIFICATION),
     ],
 )
 def test_clarification_does_not_query_sources(
@@ -300,7 +303,7 @@ def test_outcomes_send_distinct_messages() -> None:
         .plain_text
         for topic in ClarificationTopic
     ]
-    assert len(set(texts + clarifications)) == 5
+    assert len(set(texts + clarifications)) == 6
 
 
 def test_partial_source_failure_adds_notice() -> None:
@@ -405,3 +408,64 @@ def test_district_name_from_the_agenda_reaches_the_filter() -> None:
     assert kind is ChatAnswerKind.ACTIVITIES
     assert "Taller de Hortaleza" in text
     assert "Taller de Centro" not in text
+
+
+def ask_real(
+    question: str, source: Source, profile: FamilyProfileSummary
+) -> tuple[ChatAnswerKind, Sender]:
+    sender = Sender()
+    kind = answer_activity_question(
+        question,
+        interpreter=LocalQueryInterpreter(YamlAreaMapReader().find_area_map()),
+        source=source,
+        sender=sender,
+        profile=profile,
+        today=MONDAY,
+    )
+    return kind, sender
+
+
+def test_home_area_of_the_profile_reaches_the_interpreter() -> None:
+    interpreter = Interpreter(interpreted(None))
+
+    answer_activity_question(
+        "pregunta ficticia",
+        interpreter=interpreter,
+        source=Source(ActivitySearchResult((), 0)),
+        sender=Sender(),
+        profile=PROFILE,
+        today=MONDAY,
+    )
+
+    assert interpreter.questions == [("pregunta ficticia", MONDAY, HOME)]
+
+
+@pytest.mark.parametrize("question", ["¿Qué hay mañana en mi zona?", "mi barrio hoy"])
+def test_my_area_without_home_area_asks_for_area_without_searching(
+    question: str,
+) -> None:
+    source = Source(ActivitySearchResult((card("Teatro", HOME, TUESDAY),), 0))
+
+    kind, sender = ask_real(question, source, BARE_PROFILE)
+
+    assert kind is ChatAnswerKind.HOME_AREA_CLARIFICATION
+    assert source.calls == 0
+    (message,) = sender.messages
+    assert "zona" in message.plain_text
+
+
+def test_my_area_answer_does_not_name_home_area() -> None:
+    source = Source(
+        ActivitySearchResult(
+            (card("En casa", HOME, TUESDAY), card("Lejos", "Retiro", TUESDAY)), 0
+        )
+    )
+
+    kind, sender = ask_real("¿Qué hay mañana en mi zona?", source, PROFILE)
+
+    assert kind is ChatAnswerKind.ACTIVITIES
+    (message,) = sender.messages
+    assert "En casa" in message.plain_text and "Lejos" not in message.plain_text
+    sent = repr(sender.messages)
+    for private in (HOME, NEARBY, "mi zona", "3-5"):
+        assert private not in sent

@@ -22,6 +22,7 @@ __all__ = ["ChatAnswerKind"]
 class ClarificationTopic(Enum):
     AREA = "AREA"
     DATE = "DATE"
+    HOME_AREA = "HOME_AREA"
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,8 +39,15 @@ class ClarificationRequest:
 
 class QueryInterpreter(Protocol):
     def interpret_activity_question(
-        self, question: str, *, today: date
+        self, question: str, *, today: date, home_area: str | None
     ) -> InterpretedActivityQuestion | ClarificationRequest: ...
+
+
+_KIND_BY_TOPIC = {
+    ClarificationTopic.AREA: ChatAnswerKind.AREA_CLARIFICATION,
+    ClarificationTopic.DATE: ChatAnswerKind.DATE_CLARIFICATION,
+    ClarificationTopic.HOME_AREA: ChatAnswerKind.HOME_AREA_CLARIFICATION,
+}
 
 
 def answer_activity_question(
@@ -51,13 +59,11 @@ def answer_activity_question(
     profile: FamilyProfileSummary,
     today: date,
 ) -> ChatAnswerKind:
-    interpreted = interpreter.interpret_activity_question(question, today=today)
+    interpreted = interpreter.interpret_activity_question(
+        question, today=today, home_area=profile.home_area
+    )
     if isinstance(interpreted, ClarificationRequest):
-        kind = (
-            ChatAnswerKind.AREA_CLARIFICATION
-            if interpreted.topic is ClarificationTopic.AREA
-            else ChatAnswerKind.DATE_CLARIFICATION
-        )
+        kind = _KIND_BY_TOPIC[interpreted.topic]
         sender.send_message(compose_activity_answer(kind, (), today, today))
         return kind
 

@@ -25,7 +25,7 @@ def interpreter() -> QueryInterpreter:
 
 def test_neighbourhood_resolves_to_its_district() -> None:
     result = interpreter().interpret_activity_question(
-        "¿Hay algo en Valdebebas este jueves?", today=MONDAY
+        "¿Hay algo en Valdebebas este jueves?", today=MONDAY, home_area=None
     )
 
     assert result == InterpretedActivityQuestion(
@@ -34,7 +34,9 @@ def test_neighbourhood_resolves_to_its_district() -> None:
 
 
 def test_question_without_area_has_no_area() -> None:
-    result = interpreter().interpret_activity_question("¿Qué hay hoy?", today=MONDAY)
+    result = interpreter().interpret_activity_question(
+        "¿Qué hay hoy?", today=MONDAY, home_area=None
+    )
 
     assert result == InterpretedActivityQuestion(MONDAY, MONDAY, None)
 
@@ -53,12 +55,32 @@ def test_question_without_area_has_no_area() -> None:
 def test_clarifications_map_to_application_topics(
     question: str, today: date, topic: ClarificationTopic
 ) -> None:
-    result = interpreter().interpret_activity_question(question, today=today)
+    result = interpreter().interpret_activity_question(
+        question, today=today, home_area=None
+    )
 
     assert result == ClarificationRequest(topic=topic)
 
 
 def test_interpreted_question_hides_area_in_repr() -> None:
-    result = interpreter().interpret_activity_question("Valdebebas hoy", today=MONDAY)
+    result = interpreter().interpret_activity_question(
+        "Valdebebas hoy", today=MONDAY, home_area=None
+    )
 
     assert "Hortaleza" not in repr(result)
+
+
+def test_missing_home_area_maps_to_home_area_topic() -> None:
+    result = interpreter().interpret_activity_question(
+        "¿Qué hay hoy en mi zona?", today=MONDAY, home_area=None
+    )
+
+    assert result == ClarificationRequest(topic=ClarificationTopic.HOME_AREA)
+
+
+def test_home_area_narrows_the_search_in_memory() -> None:
+    result = interpreter().interpret_activity_question(
+        "¿Qué hay hoy en mi barrio?", today=MONDAY, home_area="Valdebebas"
+    )
+
+    assert result == InterpretedActivityQuestion(MONDAY, MONDAY, "Hortaleza")

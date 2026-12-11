@@ -5,6 +5,7 @@ from http import HTTPStatus
 from http.client import HTTPException, HTTPSConnection
 from typing import Protocol
 
+from family_culture_bot.application.chat_examples import find_chat_example_question
 from family_culture_bot.application.send_chat_guide import ChatGuide
 from family_culture_bot.application.send_weekly_recommendations import (
     MessageDeliveryError,
@@ -94,6 +95,7 @@ class _UpdatesClient:
         self, token: str, connection_factory: Callable[[], _Connection]
     ) -> None:
         self._path = f"/bot{token}/getUpdates"
+        self._answer_path = f"/bot{token}/answerCallbackQuery"
         self._connection_factory = connection_factory
 
     def get_updates(
@@ -101,7 +103,7 @@ class _UpdatesClient:
     ) -> list[dict[str, object]]:
         parameters: dict[str, object] = {"offset": offset, "timeout": timeout}
         if allowed:
-            parameters["allowed_updates"] = ["message"]
+            parameters["allowed_updates"] = ["message", "callback_query"]
         body = json.dumps(parameters).encode("utf-8")
         try:
             connection = self._connection_factory()
@@ -123,6 +125,25 @@ class _UpdatesClient:
         if status == HTTPStatus.TOO_MANY_REQUESTS:
             raise _TransientError(_retry_after(payload))
         raise _TransientError
+
+    def answer_callback_query(self, callback_query_id: str) -> None:
+        """Confirma una pulsación con un solo intento; ignora cualquier fallo."""
+        body = json.dumps({"callback_query_id": callback_query_id}).encode("utf-8")
+        try:
+            connection = self._connection_factory()
+            try:
+                connection.request(
+                    "POST",
+                    self._answer_path,
+                    body,
+                    {"Content-Type": "application/json"},
+                )
+                response = connection.getresponse()
+                response.read(_MAX_RESPONSE_BYTES)
+            finally:
+                connection.close()
+        except (OSError, HTTPException):
+            return
 
 
 class _RateLimiter:
@@ -196,7 +217,9 @@ def run_telegram_updates(
             if update_id is None:
                 continue
             offset = max(offset, update_id + 1)
-            _handle_update(update, chat_id, limiter, answer_question, send_guide)
+            _handle_update(
+                update, chat_id, limiter, client, answer_question, send_guide
+            )
 
 
 def _message_text(message: dict[str, object]) -> str | None:
@@ -218,11 +241,59 @@ def _handle_update(
     update: dict[str, object],
     chat_id: int,
     limiter: _RateLimiter,
+    client: _UpdatesClient,
     answer_question: Callable[[str], object],
     send_guide: Callable[[ChatGuide], object],
 ) -> None:
     message = update.get("message")
-    if not isinstance(message, dict) or not _is_authorized(message, chat_id):
+    if isinstance(message, dict):
+        _handle_message(message, chat_id, limiter, answer_question, send_guide)
+        return
+    callback_query = update.get("callback_query")
+    if isinstance(callback_query, dict):
+        _handle_callback_query(
+            callback_query, chat_id, limiter, client, answer_question, send_guide
+        )
+
+
+def _handle_callback_query(
+    callback_query: dict[str, object],
+    chat_id: int,
+    limiter: _RateLimiter,
+    client: _UpdatesClient,
+    answer_question: Callable[[str], object],
+    send_guide: Callable[[ChatGuide], object],
+) -> None:
+    if not _is_authorized(callback_query.get("message"), chat_id):
+        return
+    verdict = limiter.check()
+    if verdict == "drop":
+        return
+    callback_query_id = callback_query.get("id")
+    if isinstance(callback_query_id, str):
+        client.answer_callback_query(callback_query_id)
+    try:
+        if verdict == "warn":
+            send_guide(ChatGuide.RATE_LIMITED)
+            return
+        data = callback_query.get("data")
+        question = find_chat_example_question(data) if isinstance(data, str) else None
+        if question is None:
+            send_guide(ChatGuide.HELP)
+        else:
+            answer_question(question)
+    except MessageDeliveryError:
+        return
+
+
+def _handle_message(
+    message: dict[str, object],
+    chat_id: int,
+    limiter: _RateLimiter,
+    answer_question: Callable[[str], object],
+    send_guide: Callable[[ChatGuide], object],
+) -> None:
+    if not _is_authorized(message, chat_id):
         return
     verdict = limiter.check()
     if verdict == "drop":

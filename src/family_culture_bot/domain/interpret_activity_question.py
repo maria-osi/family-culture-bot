@@ -34,16 +34,56 @@ _Outcome = _Period | str
 
 
 def interpret_activity_question(
-    question: str, *, today: date, area_map: AreaMap
+    question: str,
+    *,
+    today: date,
+    area_map: AreaMap,
+    home_area: str | None = None,
 ) -> ActivityQuestion | QuestionClarification:
     tokens = normalize_question_text(question).split()
+    mentions_home, tokens = _split_home_area_mentions(tokens)
     area = find_question_district(tokens, area_map)
     if isinstance(area, QuestionClarification):
         return area
+    if mentions_home:
+        area = _find_home_district(home_area, area, area_map)
+        if isinstance(area, QuestionClarification):
+            return area
     period = find_question_period(tokens, today)
     if isinstance(period, QuestionClarification):
         return period
     return ActivityQuestion(start_date=period[0], end_date=period[1], district=area)
+
+
+def _split_home_area_mentions(tokens: list[str]) -> tuple[bool, list[str]]:
+    remaining: list[str] = []
+    found = False
+    index = 0
+    while index < len(tokens):
+        if tokens[index] == "mi" and tokens[index + 1 : index + 2] in (
+            ["zona"],
+            ["barrio"],
+        ):
+            found = True
+            index += 2
+        else:
+            remaining.append(tokens[index])
+            index += 1
+    return found, remaining
+
+
+def _find_home_district(
+    home_area: str | None, named_district: str | None, area_map: AreaMap
+) -> str | QuestionClarification:
+    if home_area is None or not home_area.strip():
+        return QuestionClarification(ClarificationReason.MISSING_HOME_AREA)
+    districts = area_map.find_area_districts(normalize_question_text(home_area))
+    if len(districts) > 1:
+        return QuestionClarification(ClarificationReason.AMBIGUOUS_AREA)
+    home_district = next(iter(districts)) if districts else home_area.strip()
+    if named_district is not None and named_district != home_district:
+        return QuestionClarification(ClarificationReason.AMBIGUOUS_AREA)
+    return home_district
 
 
 def find_question_district(
@@ -136,10 +176,10 @@ def _find_date_outcomes(tokens: list[str], today: date) -> list[_Outcome]:
                 outcomes.append(_UNCLEAR)
         elif token in _WEEKDAYS or token == "finde":
             outcomes.append(_UNCLEAR)
-        elif (token, *following[:2]) in (
-            ("fin", "de", "semana"),
-            ("semana", "que", "viene"),
-        ):
+        elif (token, *following[:2]) == ("semana", "que", "viene"):
+            outcomes.append(_next_week_period(today))
+            consumed = 3
+        elif (token, *following[:2]) == ("fin", "de", "semana"):
             outcomes.append(_UNCLEAR)
             consumed = 3
         elif "/" in token and any(char.isdigit() for char in token):
@@ -165,6 +205,9 @@ def _append_this_expression(
     if following[:3] == ["fin", "de", "semana"]:
         outcomes.append(_weekend_period(today))
         return 4
+    if following[:1] == ["semana"]:
+        outcomes.append(_this_week_period(today))
+        return 2
     return 1
 
 
@@ -176,6 +219,15 @@ def _weekend_period(today: date) -> _Period:
         return today, today + timedelta(days=1)
     saturday = today + timedelta(days=_SATURDAY - weekday)
     return saturday, saturday + timedelta(days=1)
+
+
+def _this_week_period(today: date) -> _Period:
+    return today, today + timedelta(days=_SUNDAY - today.weekday())
+
+
+def _next_week_period(today: date) -> _Period:
+    monday = today + timedelta(days=7 - today.weekday())
+    return monday, monday + timedelta(days=_SUNDAY)
 
 
 def _next_weekday(target: int, today: date) -> _Period:

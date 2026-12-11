@@ -1,6 +1,7 @@
 from datetime import date
 from enum import Enum
 
+from family_culture_bot.application.chat_examples import CHAT_EXAMPLES
 from family_culture_bot.application.find_cultural_activities import (
     CulturalActivitySummary,
 )
@@ -9,7 +10,11 @@ from family_culture_bot.application.format_activity_cards import (
     format_activity_cards,
     format_activity_date,
 )
-from family_culture_bot.application.rich_message import RichMessage, TextSpan
+from family_culture_bot.application.rich_message import (
+    MessageButton,
+    RichMessage,
+    TextSpan,
+)
 
 
 class ChatAnswerKind(Enum):
@@ -19,6 +24,7 @@ class ChatAnswerKind(Enum):
     SOURCE_FAILURE = "SOURCE_FAILURE"
     AREA_CLARIFICATION = "AREA_CLARIFICATION"
     DATE_CLARIFICATION = "DATE_CLARIFICATION"
+    HOME_AREA_CLARIFICATION = "HOME_AREA_CLARIFICATION"
 
 
 class ChatGuide(Enum):
@@ -46,7 +52,12 @@ _ANSWER_TEXTS = {
     ChatAnswerKind.DATE_CLARIFICATION: (
         "Necesito una fecha concreta y que no haya pasado. "
         "Escribe «hoy», «mañana», «este sábado», «próximo domingo», "
-        "«este finde» o una fecha como 15/12."
+        "«este finde», «esta semana», «la semana que viene» "
+        "o una fecha como 15/12."
+    ),
+    ChatAnswerKind.HOME_AREA_CLARIFICATION: (
+        "Tu perfil no tiene zona de residencia, así que no sé cuál es tu zona. "
+        "Nombra un distrito o barrio, por ejemplo «en [zona]»."
     ),
 }
 
@@ -62,20 +73,24 @@ _HELP_SPANS = (
     TextSpan("Cómo preguntar", bold=True),
     TextSpan(
         "\nPregúntame por actividades culturales infantiles con una fecha "
-        "y, si quieres, una zona (distrito o barrio). Sin zona busco en todas."
+        "y, si quieres, una zona (distrito o barrio). Sin zona busco en todas. "
+        "«mi zona» y «mi barrio» buscan en la zona de tu perfil."
         "\n\nFechas admitidas:"
         "\n• hoy"
         "\n• mañana"
         "\n• este o esta + día de la semana (este sábado)"
         "\n• próximo + día de la semana (próximo domingo)"
         "\n• este finde o este fin de semana"
+        "\n• esta semana (de hoy al domingo)"
+        "\n• la semana que viene (de lunes a domingo)"
         "\n• una fecha como 15/12 o 15/12/2026"
         "\n\nEjemplos:"
-        "\n• Actividades en [zona] este sábado"
-        "\n• ¿Qué hay mañana?"
-        "\n• Planes para el próximo domingo en [zona]"
-        "\n\nSolo respondo en este chat y no guardo tus preguntas."
+        + "".join(f"\n• {example.question}" for example in CHAT_EXAMPLES)
+        + "\n\nSolo respondo en este chat y no guardo tus preguntas."
     ),
+)
+_HELP_BUTTONS = tuple(
+    MessageButton(text=example.question, key=example.key) for example in CHAT_EXAMPLES
 )
 
 
@@ -116,5 +131,5 @@ def compose_activity_answer(
 
 def compose_chat_guide(guide: ChatGuide) -> RichMessage:
     if guide is ChatGuide.HELP:
-        return RichMessage(_HELP_SPANS)
+        return RichMessage(_HELP_SPANS, _HELP_BUTTONS)
     return RichMessage((TextSpan(_GUIDE_TEXTS[guide]),))

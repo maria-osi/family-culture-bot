@@ -4,6 +4,7 @@ from decimal import Decimal
 
 import pytest
 
+from family_culture_bot.application.chat_examples import CHAT_EXAMPLES
 from family_culture_bot.application.compose_chat_answer import (
     ChatAnswerKind,
     ChatGuide,
@@ -39,6 +40,7 @@ FIXED_KINDS = (
     ChatAnswerKind.SOURCE_FAILURE,
     ChatAnswerKind.AREA_CLARIFICATION,
     ChatAnswerKind.DATE_CLARIFICATION,
+    ChatAnswerKind.HOME_AREA_CLARIFICATION,
 )
 
 
@@ -171,3 +173,84 @@ def test_help_and_guides_do_not_name_profile_data() -> None:
         text and measure_length(text) <= TELEGRAM_MESSAGE_LIMIT for text in texts
     )
     assert "años" not in "".join(texts)
+
+
+def test_help_has_one_button_per_chat_example() -> None:
+    message = compose_chat_guide(ChatGuide.HELP)
+
+    assert [(button.text, button.key) for button in message.buttons] == [
+        (example.question, example.key) for example in CHAT_EXAMPLES
+    ]
+    for example in CHAT_EXAMPLES:
+        assert f"• {example.question}" in message.plain_text
+    assert "esta semana" in message.plain_text
+    assert "la semana que viene" in message.plain_text
+    assert "mi zona" in message.plain_text and "mi barrio" in message.plain_text
+
+
+def test_help_examples_come_only_from_the_catalogue() -> None:
+    text = compose_chat_guide(ChatGuide.HELP).plain_text
+    examples = text.split("Ejemplos:")[1].split("Solo respondo")[0]
+
+    bullets = [line for line in examples.splitlines() if line.startswith("•")]
+    assert bullets == [f"• {example.question}" for example in CHAT_EXAMPLES]
+
+
+def test_only_help_has_buttons() -> None:
+    for guide in ChatGuide:
+        has_buttons = bool(compose_chat_guide(guide).buttons)
+        assert has_buttons is (guide is ChatGuide.HELP)
+    for kind in FIXED_KINDS:
+        assert compose_activity_answer(kind, (), THURSDAY, THURSDAY).buttons == ()
+    assert (
+        compose_activity_answer(
+            ChatAnswerKind.ACTIVITIES, (ACTIVITY,), THURSDAY, THURSDAY
+        ).buttons
+        == ()
+    )
+
+
+def test_buttons_do_not_name_profile_data() -> None:
+    message = compose_chat_guide(ChatGuide.HELP)
+
+    for button in message.buttons:
+        assert "mi zona" in button.text.lower()
+        assert "años" not in button.text
+
+
+def test_date_clarification_names_the_week_expressions() -> None:
+    text = compose_activity_answer(
+        ChatAnswerKind.DATE_CLARIFICATION, (), THURSDAY, THURSDAY
+    ).plain_text
+
+    assert "esta semana" in text and "la semana que viene" in text
+
+
+def test_home_area_clarification_asks_for_a_district_or_neighbourhood() -> None:
+    text = compose_activity_answer(
+        ChatAnswerKind.HOME_AREA_CLARIFICATION, (), THURSDAY, THURSDAY
+    ).plain_text
+
+    assert "distrito o barrio" in text
+
+
+def test_week_answer_has_date_range_title_and_fits_limit() -> None:
+    many = tuple(
+        replace(
+            ACTIVITY,
+            title=f"Actividad número {number:03d}",
+            start_date=date(2026, 12, 7 + number % 7),
+        )
+        for number in range(80)
+    )
+
+    message = compose_activity_answer(
+        ChatAnswerKind.ACTIVITIES, many, date(2026, 12, 7), date(2026, 12, 13)
+    )
+
+    text = message.plain_text
+    assert text.startswith(
+        "Actividades del lunes 7 de diciembre al domingo 13 de diciembre:"
+    )
+    assert measure_length(text) <= TELEGRAM_MESSAGE_LIMIT
+    assert "Hortaleza" not in text

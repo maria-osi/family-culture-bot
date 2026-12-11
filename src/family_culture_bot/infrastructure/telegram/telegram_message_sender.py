@@ -88,14 +88,20 @@ class TelegramMessageSender:
         self._sleep = sleep
 
     def send_message(self, message: RichMessage) -> None:
-        body = json.dumps(
-            {
-                "chat_id": self._chat_id,
-                "text": translate_to_telegram_html(message),
-                "parse_mode": "HTML",
-                "disable_web_page_preview": True,
+        payload: dict[str, object] = {
+            "chat_id": self._chat_id,
+            "text": translate_to_telegram_html(message),
+            "parse_mode": "HTML",
+            "disable_web_page_preview": True,
+        }
+        if message.buttons:
+            payload["reply_markup"] = {
+                "inline_keyboard": [
+                    [{"text": button.text, "callback_data": button.key}]
+                    for button in message.buttons
+                ]
             }
-        ).encode("utf-8")
+        body = json.dumps(payload).encode("utf-8")
         for attempt in range(_MAX_ATTEMPTS):
             try:
                 self._post(body)

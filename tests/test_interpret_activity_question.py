@@ -11,6 +11,7 @@ from family_culture_bot.domain.activity_question import (
 from family_culture_bot.domain.errors import DomainError, ErrorKind
 from family_culture_bot.domain.interpret_activity_question import (
     interpret_activity_question,
+    interpret_activity_question_phrases,
 )
 
 MONDAY = date(2026, 12, 7)
@@ -324,3 +325,108 @@ def test_my_area_does_not_apply_without_the_expression() -> None:
 )
 def test_this_week_and_this_weekend_are_two_dates(question: str) -> None:
     assert interpret(question) == clarification(ClarificationReason.UNCLEAR_DATE)
+
+
+def interpret_phrases(
+    question: str,
+    area_phrase: str | None,
+    date_phrase: str | None,
+    home_area: str | None = None,
+    today: date = MONDAY,
+):
+    return interpret_activity_question_phrases(
+        question,
+        area_phrase=area_phrase,
+        date_phrase=date_phrase,
+        today=today,
+        area_map=AREA_MAP,
+        home_area=home_area,
+    )
+
+
+def test_phrases_resolve_area_and_date_with_local_rules() -> None:
+    result = interpret_phrases(
+        "el sábado que viene por el centro", "centro", "próximo sábado"
+    )
+
+    assert result == ActivityQuestion(SATURDAY, SATURDAY, "Centro")
+
+
+def test_phrases_unknown_area_asks_area() -> None:
+    result = interpret_phrases("hoy en Narnia", "Narnia", "hoy")
+
+    assert result == clarification(ClarificationReason.UNKNOWN_AREA)
+
+
+def test_phrases_area_missing_from_question_asks_area() -> None:
+    result = interpret_phrases("¿Qué hay hoy?", "Retiro", "hoy")
+
+    assert result == clarification(ClarificationReason.UNKNOWN_AREA)
+
+
+def test_phrases_area_must_match_whole_words_in_question() -> None:
+    result = interpret_phrases("Planes en Retiros hoy", "Retiro", "hoy")
+
+    assert result == clarification(ClarificationReason.UNKNOWN_AREA)
+
+
+def test_phrases_ambiguous_area_asks_area() -> None:
+    result = interpret_phrases("Algo en Pinar hoy", "Pinar", "hoy")
+
+    assert result == clarification(ClarificationReason.AMBIGUOUS_AREA)
+
+
+def test_phrases_area_matches_normalised_text() -> None:
+    result = interpret_phrases("¿¡Algo en VALDÉBEBAS!? hoy", "valdebebas", "hoy")
+
+    assert result == ActivityQuestion(MONDAY, MONDAY, "Hortaleza")
+
+
+def test_phrases_past_date_asks_date() -> None:
+    result = interpret_phrases("Algo en Retiro el 1/12/2026", "Retiro", "1/12/2026")
+
+    assert result == clarification(ClarificationReason.PAST_DATE)
+
+
+@pytest.mark.parametrize("date_phrase", ["pasado mañana", "hoy y mañana", "algún día"])
+def test_phrases_unsupported_date_asks_date(date_phrase: str) -> None:
+    result = interpret_phrases("Algo en Retiro", "Retiro", date_phrase)
+
+    assert result == clarification(ClarificationReason.UNCLEAR_DATE)
+
+
+@pytest.mark.parametrize("area_phrase", ["mi zona", "Mi Barrio", "  MI ZONA. "])
+def test_phrases_my_area_uses_home_area(area_phrase: str) -> None:
+    result = interpret_phrases(
+        "¿Qué hay hoy en mi zona?", area_phrase, "hoy", home_area="Retiro"
+    )
+
+    assert result == ActivityQuestion(MONDAY, MONDAY, "Retiro")
+
+
+def test_phrases_my_area_without_home_area_asks_home_area() -> None:
+    result = interpret_phrases("hoy en mi zona", "mi zona", "hoy")
+
+    assert result == clarification(ClarificationReason.MISSING_HOME_AREA)
+
+
+@pytest.mark.parametrize("blank", [None, "", "   ", "?!. "])
+def test_phrases_blank_fields(blank: str | None) -> None:
+    assert interpret_phrases("Algo en Retiro hoy", blank, "hoy") == ActivityQuestion(
+        MONDAY, MONDAY, None
+    )
+    assert interpret_phrases("Algo en Retiro hoy", "Retiro", blank) == clarification(
+        ClarificationReason.UNCLEAR_DATE
+    )
+
+
+def test_phrases_both_blank_asks_date() -> None:
+    assert interpret_phrases("Algo", None, None) == clarification(
+        ClarificationReason.UNCLEAR_DATE
+    )
+
+
+def test_phrases_area_failure_wins_over_date_failure() -> None:
+    result = interpret_phrases("Algo en Narnia", "Narnia", None)
+
+    assert result == clarification(ClarificationReason.UNKNOWN_AREA)

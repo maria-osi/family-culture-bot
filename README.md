@@ -2,7 +2,7 @@
 
 Bot de Telegram para encontrar actividades culturales infantiles por zona, edad, fecha y presupuesto. En el piloto, una sola persona adulta recibe el resumen de cada viernes en su chat privado y puede preguntar en él por las actividades de una fecha y una zona. Se ejecuta con `python -m family_culture_bot`.
 
-> **Aviso**: el bot trata datos personales de una familia (zona de residencia y franja de edad). Antes de usarlo con datos reales, completa las comprobaciones de la [DPIA](docs/dpia.md#piloto-personal). Los datos de las agendas son de terceros: consulta [NOTICE](NOTICE).
+> **Aviso**: el bot trata datos personales de una familia (zona de residencia y franja de edad). Con Groq activado, las preguntas del chat que el intérprete local no resuelve salen a ese servicio externo. Antes de usarlo con datos reales, completa las comprobaciones de la [DPIA](docs/dpia.md#piloto-personal). Los datos de las agendas son de terceros: consulta [NOTICE](NOTICE).
 
 ## Requisitos
 
@@ -34,6 +34,9 @@ cp .env.example .env
 | `TELEGRAM_CHAT_ID` | Chat privado autorizado, el único que recibe el resumen y cuyas preguntas se responden. Obligatoria. |
 | `WEEKLY_SEND_TIME` | Hora del envío del viernes (`Europe/Madrid`). Por defecto `09:00`. |
 | `DELIVERY_LOG_PATH` | Registro local de envíos. Por defecto `data/delivery_log.db`. |
+| `GROQ_ENABLED` | Opcional. `true` activa Groq para interpretar las preguntas del chat que el intérprete local no resuelve; cualquier otro valor lo deja apagado. Con datos reales, mantenlo apagado hasta completar las comprobaciones de la [DPIA](docs/dpia.md#comprobaciones-antes-de-usar-datos-reales). |
+| `GROQ_API_KEY` | Opcional. Clave de la API de Groq. Sin ella, Groq queda apagado aunque `GROQ_ENABLED` valga `true`. |
+| `GROQ_MODEL` | Opcional. Modelo de Groq. Por defecto `openai/gpt-oss-20b`. |
 
 `.env` no va a Git y el programa no lo carga por sí mismo: exporta sus variables en la shell antes de arrancar. Detalle en [docs/CONFIGURATION.md](docs/CONFIGURATION.md#variables-de-entorno).
 
@@ -65,6 +68,14 @@ lint-imports
 ```
 
 Import Linter analiza la copia importable del paquete. Reinstala el paquete después de editar las fuentes o usa `python -m pip install -e '.[dev]'` para desarrollar con una instalación editable.
+
+La evaluación del intérprete de Groq va aparte y no forma parte de `python -m pytest`:
+
+```sh
+python scripts/evaluate_groq_interpreter.py
+```
+
+Pasa por el intérprete de Groq real las preguntas sintéticas de `tests/data/groq_interpreter_questions.yml`, con el mapa de `config/areas.yml`, y escribe por número de caso si acertó, falló o hubo un fallo de Groq, y el total de aciertos. Lee `GROQ_API_KEY` y `GROQ_MODEL` del entorno y no necesita `GROQ_ENABLED`. Llama a Groq en cada caso y gasta cuota de la cuenta. Sin clave, sale con código 2 y nombra la variable.
 
 ## Cuando algo falla
 

@@ -17,6 +17,7 @@ SCRIPT_NAMES = ("run-bot.sh", "install.sh", "uninstall.sh", "check-secrets.sh")
 FAKE_TOKEN = "123456:FAKE-token-for-tests-only"
 FAKE_CHAT_ID = "987654321"
 FAKE_SEND_TIME = "07:45"
+FAKE_GROQ_KEY = "gsk_FAKE-key-for-tests-only"
 
 FAKE_PYTHON = """#!/bin/bash
 python3 - "$@" <<'PY'
@@ -67,7 +68,7 @@ def _run_bot(
 
 def _assert_no_secrets(*texts: str) -> None:
     for text in texts:
-        for secret in (FAKE_TOKEN, FAKE_CHAT_ID):
+        for secret in (FAKE_TOKEN, FAKE_CHAT_ID, FAKE_GROQ_KEY):
             assert secret not in text
 
 
@@ -345,6 +346,59 @@ def test_check_secrets_finds_secret_in_repository(
 
     assert result.returncode != 0
     assert "config.txt" in result.stdout + result.stderr
+    _assert_no_secrets(result.stdout, result.stderr)
+
+
+def _add_groq_key(env_file: Path) -> None:
+    with env_file.open("a", encoding="utf-8") as handle:
+        handle.write(f"GROQ_API_KEY={FAKE_GROQ_KEY}\n")
+
+
+def test_check_secrets_finds_groq_key_in_repository(
+    sandbox: Sandbox, tmp_path: Path
+) -> None:
+    _add_groq_key(sandbox.env_file)
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "notes.txt").write_text("sin nada\n", encoding="utf-8")
+    (repo / "groq.txt").write_text(f"key={FAKE_GROQ_KEY}\n", encoding="utf-8")
+
+    result = sandbox.run("check-secrets.sh", FCB_REPO_DIR=str(repo))
+
+    assert result.returncode == 1
+    output = result.stdout + result.stderr
+    assert "groq.txt" in output
+    assert "notes.txt" not in output
+    _assert_no_secrets(result.stdout, result.stderr)
+
+
+def test_check_secrets_finds_groq_key_in_logs(sandbox: Sandbox, tmp_path: Path) -> None:
+    _add_groq_key(sandbox.env_file)
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    sandbox.log_dir.mkdir()
+    (sandbox.log_dir / "service.err").write_text(
+        f"traceback {FAKE_GROQ_KEY}\n", encoding="utf-8"
+    )
+
+    result = sandbox.run("check-secrets.sh", FCB_REPO_DIR=str(repo))
+
+    assert result.returncode == 1
+    assert "service.err" in result.stdout + result.stderr
+    _assert_no_secrets(result.stdout, result.stderr)
+
+
+def test_check_secrets_passes_with_groq_key_absent_from_files(
+    sandbox: Sandbox, tmp_path: Path
+) -> None:
+    _add_groq_key(sandbox.env_file)
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "notes.txt").write_text("sin nada\n", encoding="utf-8")
+
+    result = sandbox.run("check-secrets.sh", FCB_REPO_DIR=str(repo))
+
+    assert result.returncode == 0, result.stderr
     _assert_no_secrets(result.stdout, result.stderr)
 
 

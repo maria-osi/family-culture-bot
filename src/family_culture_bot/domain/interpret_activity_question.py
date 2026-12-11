@@ -55,6 +55,56 @@ def interpret_activity_question(
     return ActivityQuestion(start_date=period[0], end_date=period[1], district=area)
 
 
+def interpret_activity_question_phrases(
+    question: str,
+    *,
+    area_phrase: str | None,
+    date_phrase: str | None,
+    today: date,
+    area_map: AreaMap,
+    home_area: str | None = None,
+) -> ActivityQuestion | QuestionClarification:
+    area = _find_phrase_district(question, area_phrase, area_map, home_area)
+    if isinstance(area, QuestionClarification):
+        return area
+    date_tokens = normalize_question_text(date_phrase or "").split()
+    if not date_tokens:
+        return QuestionClarification(ClarificationReason.UNCLEAR_DATE)
+    period = find_question_period(date_tokens, today)
+    if isinstance(period, QuestionClarification):
+        return period
+    return ActivityQuestion(start_date=period[0], end_date=period[1], district=area)
+
+
+def _find_phrase_district(
+    question: str,
+    area_phrase: str | None,
+    area_map: AreaMap,
+    home_area: str | None,
+) -> str | None | QuestionClarification:
+    phrase_tokens = normalize_question_text(area_phrase or "").split()
+    if not phrase_tokens:
+        return None
+    mentions_home, remaining = _split_home_area_mentions(phrase_tokens)
+    if mentions_home and not remaining:
+        return _find_home_district(home_area, None, area_map)
+    question_tokens = normalize_question_text(question).split()
+    if not _contains_tokens(question_tokens, phrase_tokens):
+        return QuestionClarification(ClarificationReason.UNKNOWN_AREA)
+    district = find_question_district(phrase_tokens, area_map)
+    if district is None:
+        return QuestionClarification(ClarificationReason.UNKNOWN_AREA)
+    return district
+
+
+def _contains_tokens(tokens: list[str], sought: list[str]) -> bool:
+    size = len(sought)
+    return any(
+        tokens[index : index + size] == sought
+        for index in range(len(tokens) - size + 1)
+    )
+
+
 def _split_home_area_mentions(tokens: list[str]) -> tuple[bool, list[str]]:
     remaining: list[str] = []
     found = False

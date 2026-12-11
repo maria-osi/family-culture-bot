@@ -20,7 +20,12 @@ from family_culture_bot.application.send_chat_guide import send_chat_guide
 from family_culture_bot.application.send_weekly_recommendations import (
     send_weekly_recommendations,
 )
+from family_culture_bot.domain.activity_question import AreaMap
 from family_culture_bot.domain.errors import DomainError
+from family_culture_bot.infrastructure.groq.groq_query_interpreter import (
+    DEFAULT_GROQ_MODEL,
+    GroqQueryInterpreter,
+)
 from family_culture_bot.infrastructure.interpreter.local_query_interpreter import (
     LocalQueryInterpreter,
 )
@@ -55,6 +60,9 @@ _TOKEN = "TELEGRAM_BOT_TOKEN"
 _CHAT_ID = "TELEGRAM_CHAT_ID"
 _SEND_TIME = "WEEKLY_SEND_TIME"
 _LOG_PATH = "DELIVERY_LOG_PATH"
+_GROQ_ENABLED = "GROQ_ENABLED"
+_GROQ_API_KEY = "GROQ_API_KEY"
+_GROQ_MODEL = "GROQ_MODEL"
 _DEFAULT_SEND_TIME = "09:00"
 _DEFAULT_LOG_PATH = "data/delivery_log.db"
 _CONFIG_ERROR_EXIT = 2
@@ -72,6 +80,18 @@ def _fail(message: str, code: int) -> int:
 
 def _read_variable(environ: Mapping[str, str], name: str) -> str:
     return environ.get(name, "").strip()
+
+
+def _build_fallback_interpreter(
+    environ: Mapping[str, str], area_map: AreaMap
+) -> GroqQueryInterpreter | None:
+    if _read_variable(environ, _GROQ_ENABLED).lower() != "true":
+        return None
+    api_key = _read_variable(environ, _GROQ_API_KEY)
+    if not api_key:
+        return None
+    model = _read_variable(environ, _GROQ_MODEL) or DEFAULT_GROQ_MODEL
+    return GroqQueryInterpreter(api_key, model, area_map)
 
 
 def _parse_chat_id(text: str) -> int | None:
@@ -144,6 +164,7 @@ def main(environ: Mapping[str, str] | None = None) -> int:
         )
         sender = TelegramMessageSender(token, chat_id, sleep=time.sleep)
         interpreter = LocalQueryInterpreter(area_map)
+        fallback_interpreter = _build_fallback_interpreter(environ, area_map)
     except DeliveryLogError as error:
         return _fail(str(error), _FAILURE_EXIT)
 
@@ -169,6 +190,7 @@ def main(environ: Mapping[str, str] | None = None) -> int:
             lambda question: answer_activity_question(
                 question,
                 interpreter=interpreter,
+                fallback_interpreter=fallback_interpreter,
                 source=source,
                 sender=sender,
                 profile=profile,

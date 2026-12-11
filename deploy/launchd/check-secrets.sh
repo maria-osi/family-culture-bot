@@ -1,5 +1,5 @@
 #!/bin/bash
-# Busca el token y el identificador de chat del fichero de entorno en el
+# Busca el token, el identificador de chat y la clave de Groq del fichero de entorno en el
 # repositorio y en los registros del servicio. Solo imprime rutas de ficheros,
 # nunca valores. Sale con 1 si hay coincidencias.
 # Puntos de sustitución: FCB_REPO_DIR, FCB_LOG_DIR, FCB_ENV_FILE.
@@ -34,11 +34,14 @@ set -a
 set +a
 token_file="$work_dir/token"
 chat_file="$work_dir/chat"
+groq_file="$work_dir/groq"
 : >"$token_file"
 : >"$chat_file"
+: >"$groq_file"
 [ -z "${TELEGRAM_BOT_TOKEN:-}" ] || printf '%s\n' "$TELEGRAM_BOT_TOKEN" >"$token_file"
 [ -z "${TELEGRAM_CHAT_ID:-}" ] || printf '%s\n' "$TELEGRAM_CHAT_ID" >"$chat_file"
-unset TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID
+[ -z "${GROQ_API_KEY:-}" ] || printf '%s\n' "$GROQ_API_KEY" >"$groq_file"
+unset TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID GROQ_API_KEY
 
 dirs=()
 [ ! -d "$repo_dir" ] || dirs+=("$repo_dir")
@@ -72,6 +75,7 @@ scan() {
 
 scan TELEGRAM_BOT_TOKEN "$token_file" lF
 scan TELEGRAM_CHAT_ID "$chat_file" lwF
+scan GROQ_API_KEY "$groq_file" lF
 
 if [ "$found" -ne 0 ]; then
     echo "check-secrets: se encontraron coincidencias; revisa y limpia los ficheros indicados" >&2

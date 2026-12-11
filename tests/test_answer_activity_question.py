@@ -12,7 +12,11 @@ from family_culture_bot.application.answer_activity_question import (
     ClarificationRequest,
     ClarificationTopic,
     InterpretedActivityQuestion,
+    QueryInterpreterError,
     answer_activity_question,
+)
+from family_culture_bot.application.compose_chat_answer import (
+    AI_INTERPRETATION_NOTICE,
 )
 from family_culture_bot.application.find_cultural_activities import (
     ActivitySearchResult,
@@ -272,6 +276,7 @@ def test_answer_ignores_delivery_log(
         "sender",
         "profile",
         "today",
+        "fallback_interpreter",
     }
     assert kind is ChatAnswerKind.ACTIVITIES
     assert "Repetida" in sender.messages[0].plain_text
@@ -469,3 +474,165 @@ def test_my_area_answer_does_not_name_home_area() -> None:
     sent = repr(sender.messages)
     for private in (HOME, NEARBY, "mi zona", "3-5"):
         assert private not in sent
+
+
+class FailingInterpreter:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def interpret_activity_question(
+        self, question: str, *, today: date, home_area: str | None
+    ):
+        self.calls += 1
+        raise QueryInterpreterError()
+
+
+def ask_with_fallback(
+    local: InterpretedActivityQuestion | ClarificationRequest,
+    fallback,
+    source: Source,
+    *,
+    profile: FamilyProfileSummary = PROFILE,
+    sender: Sender | None = None,
+):
+    local_interpreter = Interpreter(local)
+    sender = sender if sender is not None else Sender()
+    kind = answer_activity_question(
+        "pregunta ficticia",
+        interpreter=local_interpreter,
+        fallback_interpreter=fallback,
+        source=source,
+        sender=sender,
+        profile=profile,
+        today=MONDAY,
+    )
+    return kind, sender, local_interpreter
+
+
+def test_local_answer_does_not_call_fallback() -> None:
+    fallback = Interpreter(interpreted("Retiro"))
+    source = Source(ActivitySearchResult((card("Teatro", "Retiro"),), 0))
+
+    kind, sender, _ = ask_with_fallback(interpreted("Retiro"), fallback, source)
+
+    assert kind is ChatAnswerKind.ACTIVITIES
+    assert fallback.questions == []
+    assert AI_INTERPRETATION_NOTICE not in sender.messages[0].plain_text
+
+
+@pytest.mark.parametrize("topic", [ClarificationTopic.AREA, ClarificationTopic.DATE])
+def test_fallback_resolves_local_clarification_with_ai_notice(
+    topic: ClarificationTopic,
+) -> None:
+    fallback = Interpreter(interpreted("Hortaleza"))
+    source = Source(ActivitySearchResult((card("Teatro", "Hortaleza"),), 0))
+
+    kind, sender, _ = ask_with_fallback(ClarificationRequest(topic), fallback, source)
+
+    assert kind is ChatAnswerKind.ACTIVITIES
+    assert fallback.questions == [("pregunta ficticia", MONDAY, HOME)]
+    (message,) = sender.messages
+    assert "Teatro" in message.plain_text
+    assert message.plain_text.endswith(AI_INTERPRETATION_NOTICE)
+
+
+def test_fallback_result_uses_profile_filters(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured = {}
+
+    def fake_find(source, filters, *, reference_date):
+        captured["filters"] = filters
+        return ActivitySearchResult((), 0)
+
+    monkeypatch.setattr(use_case, "find_cultural_activities", fake_find)
+
+    ask_with_fallback(
+        ClarificationRequest(ClarificationTopic.DATE),
+        Interpreter(interpreted("Hortaleza", date(2026, 12, 12))),
+        Source(ActivitySearchResult((), 0)),
+    )
+
+    filters = captured["filters"]
+    assert filters.areas == ("Hortaleza",)
+    assert filters.start_date == filters.end_date == date(2026, 12, 12)
+    assert filters.age_bands == ((3, 5),)
+    assert (filters.home_area, filters.nearby_areas) == (HOME, (NEARBY,))
+
+
+@pytest.mark.parametrize(
+    ("result", "kind"),
+    [
+        (
+            ActivitySearchResult((), 0, agenda_was_empty=True),
+            ChatAnswerKind.EMPTY_AGENDA,
+        ),
+        (ActivitySearchResult((), 1), ChatAnswerKind.NO_MATCHES),
+        (ActivitySourceError(), ChatAnswerKind.SOURCE_FAILURE),
+    ],
+)
+def test_fallback_notice_closes_every_searched_answer(result, kind) -> None:
+    fallback = Interpreter(interpreted("Hortaleza"))
+
+    answered, sender, _ = ask_with_fallback(
+        ClarificationRequest(ClarificationTopic.AREA), fallback, Source(result)
+    )
+
+    assert answered is kind
+    assert sender.messages[0].plain_text.endswith(AI_INTERPRETATION_NOTICE)
+
+
+def test_fallback_error_keeps_local_clarification() -> None:
+    fallback = FailingInterpreter()
+    source = Source(ActivitySearchResult((), 0))
+
+    kind, sender, _ = ask_with_fallback(
+        ClarificationRequest(ClarificationTopic.DATE), fallback, source
+    )
+
+    assert kind is ChatAnswerKind.DATE_CLARIFICATION
+    assert fallback.calls == 1
+    assert source.calls == 0
+    assert AI_INTERPRETATION_NOTICE not in sender.messages[0].plain_text
+
+
+def test_fallback_clarification_carries_ai_notice() -> None:
+    fallback = Interpreter(ClarificationRequest(ClarificationTopic.AREA))
+    source = Source(ActivitySearchResult((), 0))
+
+    kind, sender, _ = ask_with_fallback(
+        ClarificationRequest(ClarificationTopic.DATE), fallback, source
+    )
+
+    assert kind is ChatAnswerKind.AREA_CLARIFICATION
+    assert source.calls == 0
+    assert sender.messages[0].plain_text.endswith(AI_INTERPRETATION_NOTICE)
+
+
+def test_home_area_clarification_skips_fallback() -> None:
+    fallback = Interpreter(interpreted("Retiro"))
+    source = Source(ActivitySearchResult((), 0))
+
+    kind = answer_activity_question(
+        "este finde en mi zona",
+        interpreter=LocalQueryInterpreter(YamlAreaMapReader().find_area_map()),
+        fallback_interpreter=fallback,
+        source=source,
+        sender=Sender(),
+        profile=BARE_PROFILE,
+        today=MONDAY,
+    )
+
+    assert kind is ChatAnswerKind.HOME_AREA_CLARIFICATION
+    assert fallback.questions == []
+    assert source.calls == 0
+
+
+def test_fallback_delivery_failure_propagates() -> None:
+    with pytest.raises(MessageDeliveryError):
+        ask_with_fallback(
+            ClarificationRequest(ClarificationTopic.AREA),
+            Interpreter(interpreted("Retiro")),
+            Source(ActivitySearchResult((), 0)),
+            sender=Sender(MessageDeliveryError()),
+        )

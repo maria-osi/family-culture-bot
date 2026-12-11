@@ -6,6 +6,7 @@ import pytest
 
 from family_culture_bot.application.chat_examples import CHAT_EXAMPLES
 from family_culture_bot.application.compose_chat_answer import (
+    AI_INTERPRETATION_NOTICE,
     ChatAnswerKind,
     ChatGuide,
     compose_activity_answer,
@@ -254,3 +255,64 @@ def test_week_answer_has_date_range_title_and_fits_limit() -> None:
     )
     assert measure_length(text) <= TELEGRAM_MESSAGE_LIMIT
     assert "Hortaleza" not in text
+
+
+@pytest.mark.parametrize("kind", FIXED_KINDS)
+def test_ai_notice_closes_fixed_answers(kind: ChatAnswerKind) -> None:
+    text = compose_activity_answer(
+        kind, (), THURSDAY, THURSDAY, ai_interpreted=True
+    ).plain_text
+
+    assert text.endswith("\n\n" + AI_INTERPRETATION_NOTICE)
+
+
+def test_ai_notice_follows_partial_failure_notice() -> None:
+    text = compose_activity_answer(
+        ChatAnswerKind.NO_MATCHES,
+        (),
+        THURSDAY,
+        THURSDAY,
+        partial_failure=True,
+        ai_interpreted=True,
+    ).plain_text
+
+    assert text.index("puede faltar alguna actividad") < text.index(
+        AI_INTERPRETATION_NOTICE
+    )
+    assert text.endswith(AI_INTERPRETATION_NOTICE)
+
+
+def test_ai_notice_closes_cards() -> None:
+    assert activity_text(ACTIVITY, ai_interpreted=True).endswith(
+        AI_INTERPRETATION_NOTICE
+    )
+
+
+def test_ai_notice_survives_card_truncation() -> None:
+    many = tuple(
+        replace(ACTIVITY, title=f"Actividad número {number:03d}")
+        for number in range(80)
+    )
+
+    text = compose_activity_answer(
+        ChatAnswerKind.ACTIVITIES,
+        many,
+        THURSDAY,
+        THURSDAY,
+        partial_failure=True,
+        ai_interpreted=True,
+    ).plain_text
+
+    assert measure_length(text) <= TELEGRAM_MESSAGE_LIMIT
+    assert "Actividad número 079" not in text
+    assert "puede faltar alguna actividad" in text
+    assert text.endswith(AI_INTERPRETATION_NOTICE)
+
+
+@pytest.mark.parametrize("kind", FIXED_KINDS)
+def test_answers_without_ai_have_no_notice(kind: ChatAnswerKind) -> None:
+    text = compose_activity_answer(kind, (), THURSDAY, THURSDAY).plain_text
+
+    assert AI_INTERPRETATION_NOTICE not in text
+    assert AI_INTERPRETATION_NOTICE not in activity_text(ACTIVITY)
+    assert AI_INTERPRETATION_NOTICE not in activity_text(ACTIVITY, partial_failure=True)

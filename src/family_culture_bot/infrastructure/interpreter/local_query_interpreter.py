@@ -9,6 +9,7 @@ from family_culture_bot.domain.activity_question import (
     ActivityQuestion,
     AreaMap,
     ClarificationReason,
+    QuestionClarification,
 )
 from family_culture_bot.domain.interpret_activity_question import (
     interpret_activity_question,
@@ -23,6 +24,18 @@ _TOPIC_BY_REASON = {
 }
 
 
+def map_activity_question_result(
+    result: ActivityQuestion | QuestionClarification,
+) -> InterpretedActivityQuestion | ClarificationRequest:
+    if isinstance(result, ActivityQuestion):
+        return InterpretedActivityQuestion(
+            start_date=result.start_date,
+            end_date=result.end_date,
+            area=result.district,
+        )
+    return ClarificationRequest(topic=_TOPIC_BY_REASON[result.reason])
+
+
 class LocalQueryInterpreter:
     def __init__(self, area_map: AreaMap) -> None:
         self._area_map = area_map
@@ -33,10 +46,4 @@ class LocalQueryInterpreter:
         result = interpret_activity_question(
             question, today=today, area_map=self._area_map, home_area=home_area
         )
-        if isinstance(result, ActivityQuestion):
-            return InterpretedActivityQuestion(
-                start_date=result.start_date,
-                end_date=result.end_date,
-                area=result.district,
-            )
-        return ClarificationRequest(topic=_TOPIC_BY_REASON[result.reason])
+        return map_activity_question_result(result)

@@ -43,6 +43,13 @@ class QueryInterpreter(Protocol):
     ) -> InterpretedActivityQuestion | ClarificationRequest: ...
 
 
+class QueryInterpreterError(RuntimeError):
+    def __init__(self, *, cause: BaseException | None = None) -> None:
+        super().__init__("No se pudo interpretar la pregunta con el intérprete.")
+        self.cause = cause
+
+
+_FALLBACK_TOPICS = frozenset({ClarificationTopic.AREA, ClarificationTopic.DATE})
 _KIND_BY_TOPIC = {
     ClarificationTopic.AREA: ChatAnswerKind.AREA_CLARIFICATION,
     ClarificationTopic.DATE: ChatAnswerKind.DATE_CLARIFICATION,
@@ -58,13 +65,31 @@ def answer_activity_question(
     sender: MessageSender,
     profile: FamilyProfileSummary,
     today: date,
+    fallback_interpreter: QueryInterpreter | None = None,
 ) -> ChatAnswerKind:
     interpreted = interpreter.interpret_activity_question(
         question, today=today, home_area=profile.home_area
     )
+    ai_interpreted = False
+    if (
+        fallback_interpreter is not None
+        and isinstance(interpreted, ClarificationRequest)
+        and interpreted.topic in _FALLBACK_TOPICS
+    ):
+        try:
+            interpreted = fallback_interpreter.interpret_activity_question(
+                question, today=today, home_area=profile.home_area
+            )
+            ai_interpreted = True
+        except QueryInterpreterError:
+            pass
     if isinstance(interpreted, ClarificationRequest):
         kind = _KIND_BY_TOPIC[interpreted.topic]
-        sender.send_message(compose_activity_answer(kind, (), today, today))
+        sender.send_message(
+            compose_activity_answer(
+                kind, (), today, today, ai_interpreted=ai_interpreted
+            )
+        )
         return kind
 
     start_date, end_date = interpreted.start_date, interpreted.end_date
@@ -96,7 +121,12 @@ def answer_activity_question(
             kind = ChatAnswerKind.NO_MATCHES
     sender.send_message(
         compose_activity_answer(
-            kind, activities, start_date, end_date, partial_failure=partial_failure
+            kind,
+            activities,
+            start_date,
+            end_date,
+            partial_failure=partial_failure,
+            ai_interpreted=ai_interpreted,
         )
     )
     return kind

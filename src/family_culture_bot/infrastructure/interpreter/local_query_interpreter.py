@@ -19,6 +19,7 @@ _TOPIC_BY_REASON = {
     ClarificationReason.AMBIGUOUS_AREA: ClarificationTopic.AREA,
     ClarificationReason.UNCLEAR_DATE: ClarificationTopic.DATE,
     ClarificationReason.PAST_DATE: ClarificationTopic.DATE,
+    ClarificationReason.MISSING_HOME_AREA: ClarificationTopic.HOME_AREA,
 }
 
 
@@ -27,10 +28,10 @@ class LocalQueryInterpreter:
         self._area_map = area_map
 
     def interpret_activity_question(
-        self, question: str, *, today: date
+        self, question: str, *, today: date, home_area: str | None = None
     ) -> InterpretedActivityQuestion | ClarificationRequest:
         result = interpret_activity_question(
-            question, today=today, area_map=self._area_map
+            question, today=today, area_map=self._area_map, home_area=home_area
         )
         if isinstance(result, ActivityQuestion):
             return InterpretedActivityQuestion(

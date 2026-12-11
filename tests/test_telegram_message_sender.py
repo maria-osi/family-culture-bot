@@ -4,7 +4,11 @@ from http.client import RemoteDisconnected
 
 import pytest
 
-from family_culture_bot.application.rich_message import RichMessage, TextSpan
+from family_culture_bot.application.rich_message import (
+    MessageButton,
+    RichMessage,
+    TextSpan,
+)
 from family_culture_bot.application.send_weekly_recommendations import (
     MessageDeliveryError,
 )
@@ -118,6 +122,7 @@ def test_request_contains_only_text_and_chat():
     assert body["text"] == "Resumen ficticio del fin de semana"
     assert body["chat_id"] == CHAT_ID
     assert set(body) <= {"chat_id", "text", "parse_mode", "disable_web_page_preview"}
+    assert "reply_markup" not in body
     assert body["parse_mode"] == "HTML"
     assert body.get("disable_web_page_preview") is True
     assert set(telegram.requests[0]["headers"]) == {"Content-Type"}
@@ -254,6 +259,33 @@ def test_request_body_has_html_parse_mode():
         "parse_mode": "HTML",
         "disable_web_page_preview": True,
     }
+
+
+def test_buttons_become_inline_keyboard():
+    telegram = FakeTelegram((200, OK))
+    message = RichMessage(
+        TEXT.spans,
+        (MessageButton("Primera", "first_key"), MessageButton("Segunda", "second")),
+    )
+
+    make_sender(telegram, []).send_message(message)
+
+    body = json.loads(telegram.requests[0]["body"])
+    assert body["reply_markup"] == {
+        "inline_keyboard": [
+            [{"text": "Primera", "callback_data": "first_key"}],
+            [{"text": "Segunda", "callback_data": "second"}],
+        ]
+    }
+    assert body["text"] == "Resumen ficticio del fin de semana"
+
+
+def test_message_without_buttons_has_no_reply_markup():
+    telegram = FakeTelegram((200, OK))
+
+    make_sender(telegram, []).send_message(TEXT)
+
+    assert "reply_markup" not in json.loads(telegram.requests[0]["body"])
 
 
 def test_link_span_becomes_anchor():

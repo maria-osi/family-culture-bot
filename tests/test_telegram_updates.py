@@ -50,6 +50,22 @@ def message(
     return {"update_id": update_id, "message": body}
 
 
+def callback(
+    update_id: int,
+    data: object = "weekend_home",
+    chat: int | None = CHAT,
+    query_id: object = "cb-1",
+) -> dict:
+    query: dict = {"from": {"id": 777, "username": "persona-ficticia"}}
+    if query_id is not None:
+        query["id"] = query_id
+    if data is not None:
+        query["data"] = data
+    if chat is not None:
+        query["message"] = {"chat": {"id": chat}}
+    return {"update_id": update_id, "callback_query": query}
+
+
 class FakeTelegram:
     """Conexión falsa: cada petición consume un paso; al agotarlos, el bucle para."""
 
@@ -175,7 +191,7 @@ def test_polls_with_long_polling_parameters() -> None:
     assert poll["body"] == {
         "offset": 0,
         "timeout": 30,
-        "allowed_updates": ["message"],
+        "allowed_updates": ["message", "callback_query"],
     }
     assert poll["headers"] == {"Content-Type": "application/json"}
     assert harness.telegram.closed == 2
@@ -631,6 +647,248 @@ def test_question_travels_from_updates_to_the_answer(
     sent = repr(sender.messages)
     for private in ("Narnia", "Valdebebas", TOKEN, str(CHAT)):
         assert private not in sent
+
+
+WEEKEND_QUESTION = "Este finde en mi zona"
+
+
+def acknowledgements(harness: Harness) -> list[dict]:
+    return [
+        request
+        for request in harness.telegram.requests
+        if request["url"].endswith("/answerCallbackQuery")
+    ]
+
+
+def test_authorised_callback_is_acknowledged_and_answered_as_question() -> None:
+    harness = started(ok(callback(1, "weekend_home")), ok(), ok())
+
+    harness.run()
+
+    assert harness.answers == [WEEKEND_QUESTION]
+    assert harness.guides == []
+    (ack,) = acknowledgements(harness)
+    assert ack["method"] == "POST"
+    assert ack["url"] == f"/bot{TOKEN}/answerCallbackQuery"
+    assert ack["body"] == {"callback_query_id": "cb-1"}
+    assert ack["headers"] == {"Content-Type": "application/json"}
+    assert harness.telegram.requests[3]["body"]["offset"] == 2
+
+
+@pytest.mark.parametrize(
+    ("key", "question"),
+    [
+        ("weekend_home", "Este finde en mi zona"),
+        ("tomorrow_home", "Mañana en mi zona"),
+        ("this_week_home", "Esta semana en mi zona"),
+        ("next_week_home", "La semana que viene en mi zona"),
+    ],
+)
+def test_each_catalogue_key_is_answered_with_its_question(
+    key: str, question: str
+) -> None:
+    harness = started(ok(callback(1, key)), ok())
+
+    harness.run()
+
+    assert harness.answers == [question]
+
+
+def test_callback_from_other_chat_is_ignored_without_ack() -> None:
+    harness = started(
+        ok(
+            callback(1, chat=OTHER_CHAT),
+            callback(2, chat=None),
+            callback(3, "/start", chat=OTHER_CHAT),
+        ),
+        ok(),
+    )
+
+    harness.run()
+
+    assert harness.answers == [] and harness.guides == []
+    assert acknowledgements(harness) == []
+    assert harness.telegram.requests[2]["body"]["offset"] == 4
+
+
+def test_callbacks_from_other_chats_do_not_use_the_rate_limit() -> None:
+    noise = [callback(n, chat=OTHER_CHAT) for n in range(1, 21)]
+    harness = started(ok(*noise, message(30, "mia")))
+
+    harness.run()
+
+    assert harness.answers == ["mia"]
+    assert harness.guides == []
+
+
+def test_callbacks_share_the_rate_limit() -> None:
+    batch = [message(n, f"pregunta {n}") for n in range(1, 6)]
+    harness = started(
+        ok(*batch, callback(6, query_id="avisa"), callback(7, query_id="descarta")),
+        ok(),
+        lambda: _advance(
+            harness, 60.0, ok(callback(8, "tomorrow_home", query_id="ok"))
+        ),
+        ok(),
+    )
+
+    harness.run()
+
+    assert harness.guides == [ChatGuide.RATE_LIMITED]
+    assert harness.answers == [f"pregunta {n}" for n in range(1, 6)] + [
+        "Mañana en mi zona"
+    ]
+    assert [ack["body"]["callback_query_id"] for ack in acknowledgements(harness)] == [
+        "avisa",
+        "ok",
+    ]
+
+
+def test_messages_and_callbacks_count_in_the_same_window() -> None:
+    first = [callback(n, query_id=f"cb-{n}") for n in range(1, 6)]
+    harness = started(ok(*first, message(6, "mensaje")), *[ok()] * 5)
+
+    harness.run()
+
+    assert len(harness.answers) == 5
+    assert harness.guides == [ChatGuide.RATE_LIMITED]
+    assert len(acknowledgements(harness)) == 5
+
+
+@pytest.mark.parametrize(
+    "data", ["desconocida", "WEEKEND_HOME", "", "/start", 42, None, ["weekend_home"]]
+)
+def test_unknown_callback_key_gets_help(data: object) -> None:
+    harness = started(ok(callback(1, data)), ok())
+
+    harness.run()
+
+    assert harness.guides == [ChatGuide.HELP]
+    assert harness.answers == []
+    assert len(acknowledgements(harness)) == 1
+
+
+def test_callback_without_id_is_answered_without_ack() -> None:
+    harness = started(ok(callback(1, "tomorrow_home", query_id=None)))
+
+    harness.run()
+
+    assert harness.answers == ["Mañana en mi zona"]
+    assert acknowledgements(harness) == []
+
+
+def test_callback_with_non_text_id_is_answered_without_ack() -> None:
+    harness = started(ok(callback(1, "tomorrow_home", query_id=5)))
+
+    harness.run()
+
+    assert harness.answers == ["Mañana en mi zona"]
+    assert acknowledgements(harness) == []
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        pytest.param(OSError(f"fallo {TOKEN}"), id="network"),
+        pytest.param(RemoteDisconnected(TOKEN), id="http"),
+        pytest.param((500, b""), id="server-error"),
+        pytest.param((200, b"no es json"), id="invalid-body"),
+        pytest.param((429, b'{"ok": false}'), id="rate-limited"),
+    ],
+)
+def test_failed_acknowledgement_is_not_retried_and_the_question_is_answered(
+    failure: object,
+) -> None:
+    harness = started(ok(callback(1)), failure, ok())
+
+    harness.run()
+
+    assert harness.answers == [WEEKEND_QUESTION]
+    assert len(acknowledgements(harness)) == 1
+    assert harness.clock.sleeps == []
+    assert harness.telegram.requests[3]["body"]["offset"] == 2
+
+
+def test_delivery_failure_on_a_callback_keeps_polling() -> None:
+    harness = started(
+        ok(callback(1, query_id="a"), callback(2, "tomorrow_home", query_id="b")),
+        ok(),
+        ok(),
+        ok(),
+    )
+    harness.answer_failure = MessageDeliveryError()
+
+    harness.run()
+
+    assert harness.answers == [WEEKEND_QUESTION, "Mañana en mi zona"]
+    assert len(acknowledgements(harness)) == 2
+
+
+def test_delivery_failure_of_a_callback_guide_keeps_polling() -> None:
+    harness = started(
+        ok(callback(1, "desconocida"), message(2, "pregunta")), ok(), ok()
+    )
+
+    def failing_guide(guide: ChatGuide) -> None:
+        raise MessageDeliveryError
+
+    harness.guide = failing_guide  # type: ignore[method-assign]
+    harness.run()
+
+    assert harness.answers == ["pregunta"]
+
+
+@pytest.mark.parametrize(
+    "update",
+    [
+        {"update_id": 5, "callback_query": "no es un objeto"},
+        {"update_id": 5, "callback_query": {"id": "1", "message": "no es objeto"}},
+        {"update_id": 5, "callback_query": {"id": "1", "message": {"text": "x"}}},
+        {
+            "update_id": 5,
+            "callback_query": {
+                "id": "1",
+                "data": "weekend_home",
+                "message": {"chat": {"id": str(CHAT)}},
+            },
+        },
+        {
+            "update_id": 5,
+            "callback_query": {
+                "id": "1",
+                "data": "weekend_home",
+                "message": {"chat": {"id": True}},
+            },
+        },
+        {"update_id": 5, "inline_query": {"id": "1"}},
+    ],
+)
+def test_invalid_callbacks_are_ignored_and_the_offset_advances(update: dict) -> None:
+    harness = started(ok(update), ok())
+
+    harness.run()
+
+    assert harness.answers == [] and harness.guides == []
+    assert acknowledgements(harness) == []
+    assert harness.telegram.requests[2]["body"]["offset"] == 6
+
+
+def test_callback_handling_writes_nothing_to_output(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    harness = started(
+        ok(callback(1, "secreta-clave", query_id="id-privado"), callback(2)),
+        OSError(f"fallo {TOKEN}"),
+        ok(),
+        ok(),
+    )
+
+    harness.run()
+
+    captured = capsys.readouterr()
+    assert captured.out == "" and captured.err == ""
+    assert harness.guides == [ChatGuide.HELP]
+    assert harness.answers == [WEEKEND_QUESTION]
 
 
 Step = Callable[[], object]

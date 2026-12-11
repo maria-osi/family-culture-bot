@@ -29,8 +29,10 @@ AREA_MAP = AreaMap(
 )
 
 
-def interpret(question: str, today: date = MONDAY):
-    return interpret_activity_question(question, today=today, area_map=AREA_MAP)
+def interpret(question: str, today: date = MONDAY, home_area: str | None = None):
+    return interpret_activity_question(
+        question, today=today, area_map=AREA_MAP, home_area=home_area
+    )
 
 
 def clarification(reason: ClarificationReason) -> QuestionClarification:
@@ -138,7 +140,6 @@ def test_question_without_area_has_no_district() -> None:
         "¿Qué hay?",
         "algo para el jueves",
         "pasado mañana",
-        "la semana que viene",
         "este",
         "próximo",
         "31/02",
@@ -148,6 +149,10 @@ def test_question_without_area_has_no_district() -> None:
         "hoy y este sábado",
         "este jueves y 20/12",
         "de hoy a mañana",
+        "esta semana, este lunes",
+        "esta semana y mañana",
+        "la semana que viene y hoy",
+        "esta semana y la semana que viene",
     ],
 )
 def test_unsupported_or_missing_date_is_unclear(question: str) -> None:
@@ -174,7 +179,10 @@ def test_past_date_asks_for_a_concrete_date(question: str, today: date) -> None:
         ("mañana", MONDAY, date(2026, 12, 8), date(2026, 12, 8)),
         ("manana", FRIDAY, SATURDAY, SATURDAY),
         ("este jueves", MONDAY, date(2026, 12, 10), date(2026, 12, 10)),
-        ("esta semana, este lunes", MONDAY, MONDAY, MONDAY),
+        ("esta semana", MONDAY, MONDAY, SUNDAY),
+        ("esta semana", SATURDAY, SATURDAY, SUNDAY),
+        ("la semana que viene", MONDAY, date(2026, 12, 14), date(2026, 12, 20)),
+        ("semana que viene", FRIDAY, date(2026, 12, 14), date(2026, 12, 20)),
         ("este domingo", SUNDAY, SUNDAY, SUNDAY),
         ("este viernes", FRIDAY, FRIDAY, FRIDAY),
         ("el próximo jueves", MONDAY, date(2026, 12, 10), date(2026, 12, 10)),
@@ -219,3 +227,100 @@ def test_area_and_date_resolve_together() -> None:
     assert result == ActivityQuestion(
         date(2026, 12, 10), date(2026, 12, 10), "Hortaleza"
     )
+
+
+def test_this_week_in_my_area_runs_from_today_to_sunday_in_home_district() -> None:
+    result = interpret("¿Qué hay esta semana en mi zona?", MONDAY, "Pinar del Rey")
+
+    assert result == ActivityQuestion(MONDAY, SUNDAY, "Hortaleza")
+
+
+def test_this_week_on_sunday_is_only_today() -> None:
+    result = interpret("esta semana", SUNDAY)
+
+    assert result == ActivityQuestion(SUNDAY, SUNDAY, None)
+
+
+@pytest.mark.parametrize("today", [MONDAY, SATURDAY, SUNDAY])
+def test_next_week_in_my_neighbourhood_runs_monday_to_sunday(today: date) -> None:
+    result = interpret("la semana que viene en mi barrio", today, "Retiro")
+
+    assert result == ActivityQuestion(date(2026, 12, 14), date(2026, 12, 20), "Retiro")
+
+
+def test_this_week_with_named_area() -> None:
+    result = interpret("esta semana en Hortaleza")
+
+    assert result == ActivityQuestion(MONDAY, SUNDAY, "Hortaleza")
+
+
+def test_week_with_another_date_is_unclear() -> None:
+    assert interpret("esta semana y mañana") == clarification(
+        ClarificationReason.UNCLEAR_DATE
+    )
+
+
+def test_home_neighbourhood_resolves_to_its_district() -> None:
+    result = interpret("hoy en mi zona", MONDAY, "Valdebebas")
+
+    assert result == ActivityQuestion(MONDAY, MONDAY, "Hortaleza")
+
+
+def test_home_area_outside_map_is_used_as_written() -> None:
+    result = interpret("hoy en mi barrio", MONDAY, "  Zona-Ficticia ")
+
+    assert result == ActivityQuestion(MONDAY, MONDAY, "Zona-Ficticia")
+
+
+def test_home_area_in_two_districts_is_ambiguous() -> None:
+    assert interpret("hoy en mi zona", MONDAY, "Pinar") == clarification(
+        ClarificationReason.AMBIGUOUS_AREA
+    )
+
+
+@pytest.mark.parametrize("home_area", [None, "", "   "])
+@pytest.mark.parametrize("question", ["hoy en mi zona", "mi barrio hoy"])
+def test_my_area_without_home_area_is_missing_home_area(
+    question: str, home_area: str | None
+) -> None:
+    assert interpret(question, MONDAY, home_area) == clarification(
+        ClarificationReason.MISSING_HOME_AREA
+    )
+
+
+def test_missing_home_area_wins_over_missing_date() -> None:
+    assert interpret("¿Qué hay en mi zona?") == clarification(
+        ClarificationReason.MISSING_HOME_AREA
+    )
+
+
+def test_my_area_with_other_district_is_ambiguous() -> None:
+    assert interpret("hoy en mi zona y en Sol", MONDAY, "Valdebebas") == clarification(
+        ClarificationReason.AMBIGUOUS_AREA
+    )
+
+
+def test_my_area_with_same_district_searches_in_it() -> None:
+    result = interpret("hoy en mi zona o en Hortaleza", MONDAY, "Valdebebas")
+
+    assert result == ActivityQuestion(MONDAY, MONDAY, "Hortaleza")
+
+
+def test_my_without_zona_or_barrio_is_unknown_area_after_en() -> None:
+    assert interpret("hoy en mi casa", MONDAY, "Retiro") == clarification(
+        ClarificationReason.UNKNOWN_AREA
+    )
+    assert interpret("hoy en mi", MONDAY, "Retiro") == clarification(
+        ClarificationReason.UNKNOWN_AREA
+    )
+
+
+def test_my_area_does_not_apply_without_the_expression() -> None:
+    assert interpret("hoy", MONDAY, "Retiro") == ActivityQuestion(MONDAY, MONDAY, None)
+
+
+@pytest.mark.parametrize(
+    "question", ["esta semana y este finde", "esta semana y este fin de semana"]
+)
+def test_this_week_and_this_weekend_are_two_dates(question: str) -> None:
+    assert interpret(question) == clarification(ClarificationReason.UNCLEAR_DATE)

@@ -70,6 +70,7 @@ class ClarificationReason(Enum):
     AMBIGUOUS_AREA = "ambiguous_area"
     UNCLEAR_DATE = "unclear_date"
     PAST_DATE = "past_date"
+    MISSING_HOME_AREA = "missing_home_area"
 
 
 @dataclass(frozen=True)

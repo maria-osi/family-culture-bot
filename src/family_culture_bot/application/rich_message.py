@@ -9,8 +9,15 @@ class TextSpan:
 
 
 @dataclass(frozen=True, slots=True)
+class MessageButton:
+    text: str
+    key: str
+
+
+@dataclass(frozen=True, slots=True)
 class RichMessage:
     spans: tuple[TextSpan, ...]
+    buttons: tuple[MessageButton, ...] = ()
 
     @property
     def plain_text(self) -> str:

@@ -23,7 +23,7 @@ Los datos que cruzan fronteras se transforman en contratos explícitos. Las enti
 
 | Ruta | Rol | Decisión |
 | --- | --- | --- |
-| `presentation/telegram/` | Entrada de Telegram | Long polling de `getUpdates`, con mensajes y `callback_query`, con `http.client` de la biblioteca estándar. Sin biblioteca de Telegram. |
+| `presentation/telegram/` | Entrada de Telegram | Long polling de `getUpdates`, con mensajes y `callback_query` (que confirma con `answerCallbackQuery`), con `http.client` de la biblioteca estándar. Sin biblioteca de Telegram. |
 | `presentation/schedule/` | Entrada del programador | Bucle propio con reloj y espera inyectados, sin dependencias nuevas. Dispara el envío los viernes a la hora configurada en `Europe/Madrid`. |
 | `infrastructure/telegram/` | Salida de Telegram | `http.client` de la biblioteca estándar y solo `sendMessage`. Sin biblioteca de Telegram. Traduce el mensaje neutro `RichMessage` de `application/` a HTML de Telegram. |
 

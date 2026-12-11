@@ -19,7 +19,7 @@ El perfil de ejemplo usa datos ficticios. Consulta la [política del piloto](dpi
 
 ## Mapa de zonas
 
-[`config/areas.yml`](../config/areas.yml) es el único origen de las zonas que el bot reconoce en una pregunta del chat. Está versionado y no contiene datos del perfil. Tiene una sola clave, `districts`: cada distrito es una clave y su valor es la lista de sus barrios, vacía si no tiene ninguno. El mapa versionado es parcial: solo trae los distritos comprobados, no todos los de Madrid. Una pregunta que nombra otro distrito tras «en» recibe la petición de aclarar la zona.
+[`config/areas.yml`](../config/areas.yml) es el único origen de las zonas que el bot reconoce en una pregunta del chat. Está versionado y no contiene datos del perfil. Tiene una sola clave, `districts`: cada distrito es una clave y su valor es la lista de sus barrios, vacía si no tiene ninguno. El mapa versionado es parcial: solo trae los distritos comprobados, no todos los de Madrid. Una pregunta que nombra otro distrito tras «en», «cerca de», «alrededor de», «zona de», «barrio de» o «distrito de» recibe la petición de aclarar la zona; también tras «por la zona de», que lleva «zona de». Si ese distrito va en otra posición o tras «por» solo («por Chamartín»), el bot no lo detecta y busca en todas las zonas ([Zonas](USAGE.md#preguntas-en-el-chat)).
 
 ```yaml
 districts:

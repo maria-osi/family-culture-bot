@@ -10,6 +10,7 @@ from family_culture_bot.application.answer_activity_question import (
     ClarificationTopic,
     InterpretedActivityQuestion,
     QueryInterpreterError,
+    QueryInterpreterFailure,
 )
 from family_culture_bot.domain.activity_question import AreaMap
 from family_culture_bot.infrastructure.groq import groq_query_interpreter as module
@@ -38,14 +39,20 @@ def fields(area: str | None = "centro", date_phrase: str | None = "próximo sáb
 
 
 class FakeResponse:
-    def __init__(self, status: int, body: bytes) -> None:
+    def __init__(
+        self, status: int, body: bytes, headers: dict[str, str] | None = None
+    ) -> None:
         self.status = status
         self.body = body
+        self.headers = headers or {}
         self.limits: list[int | None] = []
 
     def read(self, amt: int | None = None) -> bytes:
         self.limits.append(amt)
         return self.body if amt is None else self.body[:amt]
+
+    def getheader(self, name: str, default: str | None = None) -> str | None:
+        return self.headers.get(name.lower(), default)
 
 
 class FakeConnection:
@@ -61,8 +68,8 @@ class FakeConnection:
             raise self.outcome
 
     def getresponse(self) -> FakeResponse:
-        status, body = self.outcome  # type: ignore[misc]
-        self.response = FakeResponse(status, body)
+        status, body, *rest = self.outcome  # type: ignore[misc]
+        self.response = FakeResponse(status, body, rest[0] if rest else None)
         return self.response
 
     def close(self) -> None:
@@ -440,3 +447,189 @@ def test_error_hides_key_question_and_body(outcome, capsys) -> None:
     assert error.__cause__ is None
     captured = capsys.readouterr()
     assert captured.out == captured.err == ""
+
+
+def quota(headers: dict[str, str] | None = None) -> tuple:
+    return (429, b"{}", headers or {})
+
+
+@pytest.mark.parametrize(
+    ("outcomes", "failure", "status"),
+    [
+        ((quota(), quota()), QueryInterpreterFailure.QUOTA, None),
+        (((401, b"{}"), (401, b"{}")), QueryInterpreterFailure.REJECTED_KEY, None),
+        (((403, b"{}"), (403, b"{}")), QueryInterpreterFailure.REJECTED_KEY, None),
+        (((400, b"{}"), (400, b"{}")), QueryInterpreterFailure.HTTP_STATUS, 400),
+        (((404, b"{}"), (404, b"{}")), QueryInterpreterFailure.HTTP_STATUS, 404),
+        (((503, b"{}"), (503, b"{}")), QueryInterpreterFailure.HTTP_STATUS, 503),
+        (((204, b"{}"), (204, b"{}")), QueryInterpreterFailure.HTTP_STATUS, 204),
+        ((TimeoutError(), TimeoutError()), QueryInterpreterFailure.TIMEOUT, None),
+        ((OSError(), OSError()), QueryInterpreterFailure.NETWORK, None),
+        ((HTTPException(), HTTPException()), QueryInterpreterFailure.NETWORK, None),
+        (
+            (ConnectionResetError(), ConnectionResetError()),
+            QueryInterpreterFailure.NETWORK,
+            None,
+        ),
+        (
+            (reply("no es JSON"), reply("no es JSON")),
+            QueryInterpreterFailure.INVALID_SHAPE,
+            None,
+        ),
+        (
+            ((200, b"basura"), (200, b"basura")),
+            QueryInterpreterFailure.INVALID_SHAPE,
+            None,
+        ),
+    ],
+)
+def test_failure_carries_its_category(outcomes, failure, status) -> None:
+    network = Network(*outcomes)
+
+    with pytest.raises(QueryInterpreterError) as raised:
+        interpret(network)
+
+    assert raised.value.failure is failure
+    assert raised.value.status == status
+
+
+def test_5xx_then_timeout_reports_the_last_category() -> None:
+    network = Network((500, b""), TimeoutError())
+
+    with pytest.raises(QueryInterpreterError) as raised:
+        interpret(network)
+
+    assert raised.value.failure is QueryInterpreterFailure.TIMEOUT
+
+
+def test_long_question_has_its_own_category() -> None:
+    network = Network(fields())
+
+    with pytest.raises(QueryInterpreterError) as raised:
+        interpret(network, "x" * 301)
+
+    assert raised.value.failure is QueryInterpreterFailure.QUESTION_TOO_LONG
+    assert network.attempts == 0
+
+
+@pytest.mark.parametrize(
+    ("headers", "expected"),
+    [
+        ({"retry-after": "3"}, 3),
+        ({"retry-after": "0"}, 0),
+        ({"retry-after": " 600 "}, 600),
+        ({}, None),
+        ({"retry-after": ""}, None),
+        ({"retry-after": "-1"}, None),
+        ({"retry-after": "1.5"}, None),
+        ({"retry-after": "abc"}, None),
+        ({"retry-after": "Wed, 21 Oct 2026 07:28:00 GMT"}, None),
+    ],
+)
+def test_quota_keeps_retry_after_and_is_not_retried(headers, expected) -> None:
+    network = Network(quota(headers), fields())
+
+    with pytest.raises(QueryInterpreterError) as raised:
+        interpret(network)
+
+    assert network.attempts == 1
+    assert raised.value.failure is QueryInterpreterFailure.QUOTA
+    assert raised.value.retry_after == expected
+
+
+def test_other_failures_have_no_retry_after() -> None:
+    network = Network((503, b"{}", {"retry-after": "9"}), (503, b"{}"))
+
+    with pytest.raises(QueryInterpreterError) as raised:
+        interpret(network)
+
+    assert raised.value.retry_after is None
+
+
+def test_error_message_is_fixed_whatever_the_category() -> None:
+    messages = set()
+    for outcomes in ((quota({"retry-after": "7"}),), ((401, b"{}"),), ((400, b"{}"),)):
+        with pytest.raises(QueryInterpreterError) as raised:
+            interpret(Network(*outcomes))
+        messages.add(str(raised.value))
+
+    assert len(messages) == 1
+
+
+def test_error_with_category_hides_key_question_and_body(capsys) -> None:
+    secret = QUESTION.encode() + API_KEY.encode()
+    outcomes = [
+        (429, secret, {"retry-after": "5"}),
+        (401, secret),
+        (400, secret),
+        (503, secret),
+    ]
+    for outcome in outcomes:
+        network = Network(outcome, outcome)
+        with pytest.raises(QueryInterpreterError) as raised:
+            interpret(network)
+        rendered = str(raised.value) + repr(raised.value)
+        rendered += "".join(traceback.format_exception(raised.value))
+        assert API_KEY not in rendered and QUESTION not in rendered
+        assert raised.value.__cause__ is None
+    captured = capsys.readouterr()
+    assert captured.out == captured.err == ""
+
+
+def test_instructions_describe_the_date_forms_and_the_area_rule() -> None:
+    network = Network(fields())
+    interpret(network)
+    system = network.body["messages"][0]["content"]
+
+    for form in (
+        "pasado mañana",
+        "en N días",
+        "dentro de N días",
+        "en una semana",
+        "los próximos N días",
+        "este fin de semana",
+        "el fin de semana que viene",
+        "el mes que viene",
+        "en enero",
+        "15 de diciembre",
+        "del 20 al 22 de diciembre",
+    ):
+        assert form in system
+    for word in ("familia", "casa", "bici", "metro", "coche", "inglés", "aquí"):
+        assert f"«{word}»" in system
+    assert "area" in system and "date_phrase" in system
+
+
+def test_request_payload_stays_free_of_profile_data_after_the_change() -> None:
+    network = Network(fields())
+
+    interpret(network, home_area=HOME)
+
+    sent = json.dumps(network.body)
+    assert HOME not in sent
+    assert "2026-12-07" not in sent
+    assert set(network.body) == TOP_LEVEL_KEYS
+
+
+@pytest.mark.parametrize(
+    ("area", "date_phrase", "expected_area"),
+    [
+        ("familia", "pasado mañana", None),
+        ("cerca de Sanchinarro", "del 20 al 22 de diciembre", "Hortaleza"),
+    ],
+)
+def test_groq_fields_use_the_new_domain_rules(area, date_phrase, expected_area) -> None:
+    network = Network(fields(area, date_phrase))
+    interpreter = GroqQueryInterpreter(
+        API_KEY,
+        MODEL,
+        AreaMap({"Hortaleza": ("Sanchinarro",), "Centro": ()}),
+        connection_factory=network,
+    )
+
+    result = interpreter.interpret_activity_question(
+        f"{area} {date_phrase}", today=MONDAY, home_area=None
+    )
+
+    assert isinstance(result, InterpretedActivityQuestion)
+    assert result.area == expected_area

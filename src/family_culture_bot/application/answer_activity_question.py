@@ -43,10 +43,30 @@ class QueryInterpreter(Protocol):
     ) -> InterpretedActivityQuestion | ClarificationRequest: ...
 
 
+class QueryInterpreterFailure(Enum):
+    QUOTA = "quota"
+    REJECTED_KEY = "rejected_key"
+    TIMEOUT = "timeout"
+    NETWORK = "network"
+    HTTP_STATUS = "http_status"
+    INVALID_SHAPE = "invalid_shape"
+    QUESTION_TOO_LONG = "question_too_long"
+
+
 class QueryInterpreterError(RuntimeError):
-    def __init__(self, *, cause: BaseException | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        cause: BaseException | None = None,
+        failure: QueryInterpreterFailure | None = None,
+        status: int | None = None,
+        retry_after: int | None = None,
+    ) -> None:
         super().__init__("No se pudo interpretar la pregunta con el intérprete.")
         self.cause = cause
+        self.failure = failure
+        self.status = status
+        self.retry_after = retry_after
 
 
 _FALLBACK_TOPICS = frozenset({ClarificationTopic.AREA, ClarificationTopic.DATE})

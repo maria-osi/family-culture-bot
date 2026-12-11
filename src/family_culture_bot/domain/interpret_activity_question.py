@@ -1,5 +1,4 @@
-import re
-from datetime import date, timedelta
+from datetime import date
 
 from .activity_question import (
     ActivityQuestion,
@@ -8,29 +7,44 @@ from .activity_question import (
     QuestionClarification,
     normalize_question_text,
 )
-
-_WEEKDAYS = {
-    "lunes": 0,
-    "martes": 1,
-    "miercoles": 2,
-    "jueves": 3,
-    "viernes": 4,
-    "sabado": 5,
-    "domingo": 6,
-}
-_SATURDAY = 5
-_SUNDAY = 6
-_DATE_PATTERN = re.compile(r"(\d{1,2})/(\d{1,2})(?:/(\d{2}|\d{4}))?")
-_ARTICLES = frozenset({"el", "la", "los", "las"})
-_DATE_WORDS = frozenset(
-    {"hoy", "manana", "este", "esta", "proximo", "finde", "fin", "pasado", "semana"}
-    | set(_WEEKDAYS)
+from .question_period import (
+    ARTICLES,
+    find_date_expression_length,
+    find_question_period,
+    is_number_word,
 )
 
-_Period = tuple[date, date]
-_PAST = "past"
-_UNCLEAR = "unclear"
-_Outcome = _Period | str
+_AREA_INTRODUCERS = (
+    ("en",),
+    ("cerca", "de"),
+    ("alrededor", "de"),
+    ("zona", "de"),
+    ("barrio", "de"),
+    ("distrito", "de"),
+)
+_AREA_FORMULA_WORDS = frozenset(
+    {"en", "por", "cerca", "alrededor", "de", "zona", "barrio", "distrito"}
+)
+_NON_AREA_WORDS = frozenset(
+    {
+        "familia",
+        "casa",
+        "bici",
+        "bicicleta",
+        "metro",
+        "coche",
+        "autobus",
+        "bus",
+        "tren",
+        "grupo",
+        "ingles",
+        "espanol",
+        "frances",
+        "directo",
+        "vivo",
+        "aqui",
+    }
+)
 
 
 def interpret_activity_question(
@@ -88,6 +102,8 @@ def _find_phrase_district(
     mentions_home, remaining = _split_home_area_mentions(phrase_tokens)
     if mentions_home and not remaining:
         return _find_home_district(home_area, None, area_map)
+    if _has_only_non_area_words(remaining):
+        return None
     question_tokens = normalize_question_text(question).split()
     if not _contains_tokens(question_tokens, phrase_tokens):
         return QuestionClarification(ClarificationReason.UNKNOWN_AREA)
@@ -95,6 +111,15 @@ def _find_phrase_district(
     if district is None:
         return QuestionClarification(ClarificationReason.UNKNOWN_AREA)
     return district
+
+
+def _has_only_non_area_words(tokens: list[str]) -> bool:
+    words = [
+        token
+        for token in tokens
+        if token not in ARTICLES and token not in _AREA_FORMULA_WORDS
+    ]
+    return all(word in _NON_AREA_WORDS for word in words)
 
 
 def _contains_tokens(tokens: list[str], sought: list[str]) -> bool:
@@ -154,24 +179,9 @@ def find_question_district(
         return QuestionClarification(ClarificationReason.AMBIGUOUS_AREA)
     if districts:
         return next(iter(districts))
-    if _has_unknown_area_after_en(tokens):
+    if _has_unknown_area(tokens):
         return QuestionClarification(ClarificationReason.UNKNOWN_AREA)
     return None
-
-
-def find_question_period(
-    tokens: list[str], today: date
-) -> _Period | QuestionClarification:
-    outcomes = _find_date_outcomes(tokens, today)
-    distinct = set(outcomes)
-    if len(distinct) != 1:
-        return QuestionClarification(ClarificationReason.UNCLEAR_DATE)
-    outcome = next(iter(distinct))
-    if outcome == _PAST:
-        return QuestionClarification(ClarificationReason.PAST_DATE)
-    if isinstance(outcome, str):
-        return QuestionClarification(ClarificationReason.UNCLEAR_DATE)
-    return outcome
 
 
 def _find_longest_name_length(
@@ -185,130 +195,28 @@ def _find_longest_name_length(
     return best
 
 
-def _has_unknown_area_after_en(tokens: list[str]) -> bool:
-    for index, token in enumerate(tokens):
-        if token != "en":
-            continue
-        position = index + 1
-        while position < len(tokens) and tokens[position] in _ARTICLES:
-            position += 1
-        if position >= len(tokens):
-            continue
-        candidate = tokens[position]
-        if candidate not in _DATE_WORDS and not any(c.isdigit() for c in candidate):
-            return True
+def _has_unknown_area(tokens: list[str]) -> bool:
+    for index in range(len(tokens)):
+        for introducer in _AREA_INTRODUCERS:
+            size = len(introducer)
+            if tuple(tokens[index : index + size]) != introducer:
+                continue
+            if _is_unknown_area_after(tokens, index, size):
+                return True
     return False
 
 
-def _find_date_outcomes(tokens: list[str], today: date) -> list[_Outcome]:
-    outcomes: list[_Outcome] = []
-    index = 0
-    while index < len(tokens):
-        token = tokens[index]
-        following = tokens[index + 1 : index + 4]
-        consumed = 1
-        if token == "hoy":
-            outcomes.append((today, today))
-        elif token == "manana":
-            previous = tokens[index - 1] if index else ""
-            if previous == "pasado":
-                outcomes.append(_UNCLEAR)
-            elif previous != "la":
-                tomorrow = today + timedelta(days=1)
-                outcomes.append((tomorrow, tomorrow))
-        elif token in ("este", "esta"):
-            consumed = _append_this_expression(outcomes, following, today)
-        elif token == "proximo":
-            if following[:1] and following[0] in _WEEKDAYS:
-                outcomes.append(_next_weekday(_WEEKDAYS[following[0]], today))
-                consumed = 2
-            else:
-                outcomes.append(_UNCLEAR)
-        elif token in _WEEKDAYS or token == "finde":
-            outcomes.append(_UNCLEAR)
-        elif (token, *following[:2]) == ("semana", "que", "viene"):
-            outcomes.append(_next_week_period(today))
-            consumed = 3
-        elif (token, *following[:2]) == ("fin", "de", "semana"):
-            outcomes.append(_UNCLEAR)
-            consumed = 3
-        elif "/" in token and any(char.isdigit() for char in token):
-            outcomes.append(_find_explicit_date(token, today))
-        index += consumed
-    return outcomes
-
-
-def _append_this_expression(
-    outcomes: list[_Outcome], following: list[str], today: date
-) -> int:
-    if following[:1] and following[0] in _WEEKDAYS:
-        target = _WEEKDAYS[following[0]]
-        if target < today.weekday():
-            outcomes.append(_PAST)
-        else:
-            day = today + timedelta(days=target - today.weekday())
-            outcomes.append((day, day))
-        return 2
-    if following[:1] == ["finde"]:
-        outcomes.append(_weekend_period(today))
-        return 2
-    if following[:3] == ["fin", "de", "semana"]:
-        outcomes.append(_weekend_period(today))
-        return 4
-    if following[:1] == ["semana"]:
-        outcomes.append(_this_week_period(today))
-        return 2
-    return 1
-
-
-def _weekend_period(today: date) -> _Period:
-    weekday = today.weekday()
-    if weekday == _SUNDAY:
-        return today, today
-    if weekday == _SATURDAY:
-        return today, today + timedelta(days=1)
-    saturday = today + timedelta(days=_SATURDAY - weekday)
-    return saturday, saturday + timedelta(days=1)
-
-
-def _this_week_period(today: date) -> _Period:
-    return today, today + timedelta(days=_SUNDAY - today.weekday())
-
-
-def _next_week_period(today: date) -> _Period:
-    monday = today + timedelta(days=7 - today.weekday())
-    return monday, monday + timedelta(days=_SUNDAY)
-
-
-def _next_weekday(target: int, today: date) -> _Period:
-    delta = (target - today.weekday()) % 7 or 7
-    day = today + timedelta(days=delta)
-    return day, day
-
-
-def _find_explicit_date(token: str, today: date) -> _Outcome:
-    match = _DATE_PATTERN.fullmatch(token)
-    if match is None:
-        return _UNCLEAR
-    day, month, year_text = int(match[1]), int(match[2]), match[3]
-    if year_text is not None:
-        year = int(year_text) + (2000 if len(year_text) == 2 else 0)
-        found = _build_date(year, month, day)
-        if found is None:
-            return _UNCLEAR
-        return _PAST if found < today else (found, found)
-    found = _build_date(today.year, month, day)
-    if found is None:
-        return _UNCLEAR
-    if found < today:
-        found = _build_date(today.year + 1, month, day)
-        if found is None:
-            return _UNCLEAR
-    return found, found
-
-
-def _build_date(year: int, month: int, day: int) -> date | None:
-    try:
-        return date(year, month, day)
-    except ValueError:
-        return None
+def _is_unknown_area_after(tokens: list[str], index: int, size: int) -> bool:
+    if tokens[index] == "en" and find_date_expression_length(tokens, index):
+        return False
+    position = index + size
+    while position < len(tokens) and tokens[position] in ARTICLES:
+        position += 1
+    if position >= len(tokens):
+        return False
+    candidate = tokens[position]
+    if candidate in _NON_AREA_WORDS or any(char.isdigit() for char in candidate):
+        return False
+    if is_number_word(candidate):
+        return False
+    return find_date_expression_length(tokens, position) == 0

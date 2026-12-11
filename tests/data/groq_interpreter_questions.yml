@@ -1,6 +1,7 @@
 # Synthetic questions only: fictional text, no real people or data.
 # Zones come from config/areas.yml. Dates are ISO (YYYY-MM-DD).
-# The local interpreter asks for clarification (area or date) on every question.
+# The local interpreter either asks for clarification or resolves the question
+# exactly as expected.
 cases:
   - question: "¿Qué hay el sábado en Centro?"
     today: "2026-12-07"
@@ -73,4 +74,41 @@ cases:
     expected: {clarification: DATE}
   - question: "¿Qué hay el 1 de diciembre en Centro?"
     today: "2026-12-07"
+    expected: {district: Centro, start_date: "2027-12-01", end_date: "2027-12-01"}
+  - question: "Algo para pasado mañana en Centro"
+    today: "2026-12-07"
+    expected: {district: Centro, start_date: "2026-12-09", end_date: "2026-12-09"}
+  - question: "¿Qué hay en dos días en Retiro?"
+    today: "2026-12-07"
+    expected: {district: Retiro, start_date: "2026-12-09", end_date: "2026-12-09"}
+  - question: "Planes dentro de 3 días en Arganzuela"
+    today: "2026-12-07"
+    expected: {district: Arganzuela, start_date: "2026-12-10", end_date: "2026-12-10"}
+  - question: "Algo en una semana por Centro"
+    today: "2026-12-07"
+    expected: {district: Centro, start_date: "2026-12-14", end_date: "2026-12-14"}
+  - question: "El sábado por la tarde en Hortaleza"
+    today: "2026-12-07"
+    expected: {district: Hortaleza, start_date: "2026-12-12", end_date: "2026-12-12"}
+  - question: "Algo cerca de Sanchinarro el domingo"
+    today: "2026-12-07"
+    expected: {district: Hortaleza, start_date: "2026-12-13", end_date: "2026-12-13"}
+  - question: "Planes en familia el sábado"
+    today: "2026-12-07"
+    expected: {district: null, start_date: "2026-12-12", end_date: "2026-12-12"}
+  - question: "Actividades del 20 al 22 de diciembre en Retiro"
+    today: "2026-12-07"
+    expected: {district: Retiro, start_date: "2026-12-20", end_date: "2026-12-22"}
+  - question: "¿Qué hay en enero en Centro?"
+    today: "2026-12-07"
+    expected: {district: Centro, start_date: "2027-01-01", end_date: "2027-01-31"}
+  - question: "Algo esta tarde por mi zona"
+    today: "2026-12-07"
+    home_area: Centro
+    expected: {district: Centro, start_date: "2026-12-07", end_date: "2026-12-07"}
+  - question: "Planes en Centro ayer"
+    today: "2026-12-07"
     expected: {clarification: DATE}
+  - question: "Actividades mañana en Narnia"
+    today: "2026-12-07"
+    expected: {clarification: AREA}

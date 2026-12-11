@@ -9,6 +9,7 @@ from family_culture_bot.application.answer_activity_question import (
     ClarificationRequest,
     InterpretedActivityQuestion,
     QueryInterpreterError,
+    QueryInterpreterFailure,
 )
 from family_culture_bot.domain.activity_question import AreaMap
 from family_culture_bot.domain.interpret_activity_question import (
@@ -32,14 +33,23 @@ _FIELDS = frozenset({"area", "date_phrase"})
 _INSTRUCTIONS = (
     "Extrae de una pregunta en español sobre actividades infantiles la zona y la "
     "fecha que menciona. Devuelve solo JSON con las claves area y date_phrase. "
-    "area: copia la zona tal como la escribe la pregunta; si la pregunta se "
-    "refiere a la zona de quien pregunta, escribe «mi zona»; si no nombra ninguna "
-    "zona, null. date_phrase: reescribe la fecha con una de estas formas: «hoy», "
-    "«mañana», «este sábado» (o cualquier día de la semana), «próximo sábado» "
-    "(o cualquier día de la semana), «este fin de semana», «esta semana», "
-    "«semana que viene» o una fecha «d/m» o «d/m/aaaa». Si la pregunta no "
-    "contiene una fecha o no encaja en estas formas, null. No inventes datos que "
-    "la pregunta no diga."
+    "area: solo el nombre del lugar (barrio o distrito), tal como lo escribe la "
+    "pregunta, sin «en», «por», «cerca de» ni «zona de»; si la pregunta se "
+    "refiere a la zona de quien pregunta, escribe «mi zona»; si no nombra ningún "
+    "lugar, null. Palabras como «familia», «casa», «bici», «metro», «coche», "
+    "«autobús», «tren», «grupo», «inglés», «español», «directo» o «aquí» no son "
+    "una zona: en ese caso area es null. "
+    "date_phrase: reescribe la fecha con una de estas formas: «hoy», «mañana», "
+    "«pasado mañana», «esta tarde», «mañana por la tarde», «este sábado» (o "
+    "cualquier día de la semana), «próximo sábado» o «el sábado que viene» (o "
+    "cualquier día de la semana), «en N días» o «dentro de N días» (N de 1 a "
+    "60), «en una semana» o «en N semanas» (N de 1 a 8), «los próximos N días» "
+    "(N de 1 a 60), «este fin de semana», «el fin de semana que viene», «esta "
+    "semana», «semana que viene», «este mes», «el mes que viene», un mes como "
+    "«en enero» o «en enero de 2027», una fecha «d/m», «d/m/aaaa» o «15 de "
+    "diciembre», o un rango como «del 20 al 22 de diciembre» o «del 28 de "
+    "diciembre al 3 de enero». Si la pregunta no contiene una fecha o no encaja "
+    "en estas formas, null. No inventes datos que la pregunta no diga."
 )
 
 _RESPONSE_FORMAT: dict[str, object] = {
@@ -65,6 +75,8 @@ class _Response(Protocol):
 
     def read(self, amt: int | None = None) -> bytes: ...
 
+    def getheader(self, name: str, default: str | None = None) -> str | None: ...
+
 
 class _Connection(Protocol):
     def request(
@@ -81,7 +93,24 @@ def _open_groq_connection() -> _Connection:
 
 
 class _RetryableError(Exception):
-    pass
+    def __init__(self, failure: QueryInterpreterFailure, status: int | None = None):
+        super().__init__()
+        self.failure = failure
+        self.status = status
+
+
+class _FatalError(Exception):
+    def __init__(
+        self,
+        failure: QueryInterpreterFailure,
+        *,
+        status: int | None = None,
+        retry_after: int | None = None,
+    ) -> None:
+        super().__init__()
+        self.failure = failure
+        self.status = status
+        self.retry_after = retry_after
 
 
 class GroqQueryInterpreter:
@@ -107,7 +136,9 @@ class GroqQueryInterpreter:
     ) -> InterpretedActivityQuestion | ClarificationRequest:
         text = question.strip()
         if len(text) > _MAX_QUESTION_CHARS:
-            raise QueryInterpreterError()
+            raise QueryInterpreterError(
+                failure=QueryInterpreterFailure.QUESTION_TOO_LONG
+            )
         body = json.dumps(
             {
                 "model": self._model,
@@ -131,15 +162,25 @@ class GroqQueryInterpreter:
         return map_activity_question_result(result)
 
     def _request_fields(self, body: bytes) -> dict[str, str | None]:
-        last_error: BaseException | None = None
+        retryable: _RetryableError | None = None
         for _ in range(_MAX_ATTEMPTS):
             try:
                 return self._post(body)
             except _RetryableError as error:
-                last_error = error.__cause__
-            except ValueError as error:
-                raise QueryInterpreterError(cause=error) from None
-        raise QueryInterpreterError(cause=last_error) from None
+                retryable = error
+            except _FatalError as error:
+                raise QueryInterpreterError(
+                    cause=error.__cause__,
+                    failure=error.failure,
+                    status=error.status,
+                    retry_after=error.retry_after,
+                ) from None
+        assert retryable is not None
+        raise QueryInterpreterError(
+            cause=retryable.__cause__,
+            failure=retryable.failure,
+            status=retryable.status,
+        ) from None
 
     def _post(self, body: bytes) -> dict[str, str | None]:
         headers = {
@@ -152,20 +193,43 @@ class GroqQueryInterpreter:
             connection.request("POST", _PATH, body, headers)
             response = connection.getresponse()
             status = response.status
+            retry_after = (
+                _parse_retry_after(response.getheader("retry-after"))
+                if status == HTTPStatus.TOO_MANY_REQUESTS
+                else None
+            )
             raw = response.read(_MAX_RESPONSE_BYTES)
+        except TimeoutError as error:
+            raise _RetryableError(QueryInterpreterFailure.TIMEOUT) from error
         except (OSError, HTTPException) as error:
-            raise _RetryableError() from error
+            raise _RetryableError(QueryInterpreterFailure.NETWORK) from error
         finally:
             if connection is not None:
                 try:
                     connection.close()
                 except (OSError, HTTPException):
                     pass
+        if status == HTTPStatus.TOO_MANY_REQUESTS:
+            raise _FatalError(QueryInterpreterFailure.QUOTA, retry_after=retry_after)
+        if status in (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN):
+            raise _FatalError(QueryInterpreterFailure.REJECTED_KEY)
         if status >= HTTPStatus.INTERNAL_SERVER_ERROR:
-            raise _RetryableError()
+            raise _RetryableError(QueryInterpreterFailure.HTTP_STATUS, status)
         if status != HTTPStatus.OK:
-            raise ValueError("Respuesta HTTP inesperada.")
-        return _parse_fields(raw)
+            raise _FatalError(QueryInterpreterFailure.HTTP_STATUS, status=status)
+        try:
+            return _parse_fields(raw)
+        except ValueError as error:
+            raise _FatalError(QueryInterpreterFailure.INVALID_SHAPE) from error
+
+
+def _parse_retry_after(value: str | None) -> int | None:
+    if value is None:
+        return None
+    text = value.strip()
+    if not text.isascii() or not text.isdigit():
+        return None
+    return int(text)
 
 
 def _parse_fields(raw: bytes) -> dict[str, str | None]:

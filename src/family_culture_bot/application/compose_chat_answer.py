@@ -57,7 +57,8 @@ _ANSWER_TEXTS = {
     ChatAnswerKind.DATE_CLARIFICATION: (
         "Necesito una fecha concreta y que no haya pasado. "
         "Escribe «hoy», «mañana», «este sábado», «próximo domingo», "
-        "«este finde», «esta semana», «la semana que viene» "
+        "«este finde», «esta semana», «la semana que viene», "
+        "«pasado mañana», «en dos días», «el 15 de diciembre» "
         "o una fecha como 15/12."
     ),
     ChatAnswerKind.HOME_AREA_CLARIFICATION: (
@@ -81,14 +82,14 @@ _HELP_SPANS = (
         "y, si quieres, una zona (distrito o barrio). Sin zona busco en todas. "
         "«mi zona» y «mi barrio» buscan en la zona de tu perfil."
         "\n\nFechas admitidas:"
-        "\n• hoy"
-        "\n• mañana"
-        "\n• este o esta + día de la semana (este sábado)"
-        "\n• próximo + día de la semana (próximo domingo)"
-        "\n• este finde o este fin de semana"
-        "\n• esta semana (de hoy al domingo)"
-        "\n• la semana que viene (de lunes a domingo)"
-        "\n• una fecha como 15/12 o 15/12/2026"
+        "\n• relativas: hoy, mañana, pasado mañana, en dos días, "
+        "los próximos días"
+        "\n• días de la semana: el sábado, este sábado, próximo domingo"
+        "\n• fines de semana: este finde, el próximo finde"
+        "\n• semanas: esta semana, la semana que viene, en una semana"
+        "\n• fechas con mes: el 15 de diciembre, el 15, 15/12 o 15/12/2026"
+        "\n• rangos: del 20 al 22 de diciembre, del 20/12 al 22/12"
+        "\n• meses: este mes, el mes que viene, en enero"
         "\n\nEjemplos:"
         + "".join(f"\n• {example.question}" for example in CHAT_EXAMPLES)
         + "\n\nSolo respondo en este chat y no guardo tus preguntas."

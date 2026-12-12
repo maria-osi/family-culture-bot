@@ -11,6 +11,7 @@ from family_culture_bot.application.answer_activity_question import (
     ClarificationTopic,
     InterpretedActivityQuestion,
     QueryInterpreterError,
+    QueryInterpreterFailure,
 )
 from family_culture_bot.domain.activity_question import (
     AreaMap,
@@ -80,20 +81,6 @@ def test_dataset_cases_are_valid() -> None:
             assert area_map.find_area_districts(normalize_question_text(case.home_area))
 
 
-def test_dataset_questions_need_local_clarification() -> None:
-    local = LocalQueryInterpreter(YamlAreaMapReader().find_area_map())
-
-    for case in CASES:
-        result = local.interpret_activity_question(
-            case.question, today=case.today, home_area=case.home_area
-        )
-        assert isinstance(result, ClarificationRequest), case.question
-        assert result.topic in {
-            ClarificationTopic.AREA,
-            ClarificationTopic.DATE,
-        }, case.question
-
-
 def make_case(question: str, expected):
     return script.EvaluationCase(question, MONDAY, None, expected)
 
@@ -126,9 +113,11 @@ def test_evaluation_counts_hits_misses_and_failures() -> None:
         }
     )
 
-    outcomes = script.evaluate_groq_cases(cases, interpreter, AREA_MAP)
+    results = script.evaluate_groq_cases(
+        cases, interpreter, AREA_MAP, sleep=lambda seconds: None
+    )
 
-    assert outcomes == [
+    assert [result.outcome for result in results] == [
         script.CaseOutcome.HIT,
         script.CaseOutcome.MISS,
         script.CaseOutcome.GROQ_FAILURE,
@@ -168,7 +157,11 @@ def test_main_reports_each_case_and_the_total(
         seen.append((api_key, model, area_map))
         return ScriptedInterpreter(answers)
 
-    code = script.main({"GROQ_API_KEY": FAKE_KEY}, interpreter_factory=factory)
+    code = script.main(
+        {"GROQ_API_KEY": FAKE_KEY},
+        interpreter_factory=factory,
+        sleep=lambda seconds: None,
+    )
 
     output = capsys.readouterr().out
     lines = output.splitlines()
@@ -192,6 +185,7 @@ def test_main_uses_the_configured_model_without_groq_enabled() -> None:
     script.main(
         {"GROQ_API_KEY": FAKE_KEY, "GROQ_MODEL": " modelo-ficticio "},
         interpreter_factory=factory,
+        sleep=lambda seconds: None,
     )
 
     assert seen == ["modelo-ficticio"]
@@ -214,3 +208,230 @@ def test_dataset_is_tracked_and_private_paths_stay_ignored() -> None:
     assert is_ignored("config/profiles.yml")
     assert is_ignored("data/delivery_log.db")
     assert is_ignored("tests/data/example.db")
+
+
+def failing(failure, *, status=None, retry_after=None) -> QueryInterpreterError:
+    return QueryInterpreterError(
+        failure=failure, status=status, retry_after=retry_after
+    )
+
+
+class SequenceInterpreter:
+    """Responde en orden: cada llamada consume una respuesta o una excepción."""
+
+    def __init__(self, *answers: object) -> None:
+        self.answers = list(answers)
+        self.calls = 0
+
+    def interpret_activity_question(self, question, *, today, home_area):
+        self.calls += 1
+        answer = self.answers.pop(0)
+        if isinstance(answer, BaseException):
+            raise answer
+        return answer
+
+
+HIT = InterpretedActivityQuestion(MONDAY, MONDAY, "Centro")
+
+
+def test_main_reports_failure_category(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    failures = [
+        failing(QueryInterpreterFailure.QUOTA),
+        failing(QueryInterpreterFailure.REJECTED_KEY),
+        failing(QueryInterpreterFailure.TIMEOUT),
+        failing(QueryInterpreterFailure.NETWORK),
+        failing(QueryInterpreterFailure.HTTP_STATUS, status=503),
+        failing(QueryInterpreterFailure.INVALID_SHAPE),
+        failing(QueryInterpreterFailure.QUESTION_TOO_LONG),
+    ]
+    answers = {case.question: case.expected for case in CASES}
+    for case, failure in zip(CASES, failures):
+        answers[case.question] = failure
+    pauses: list[float] = []
+
+    code = script.main(
+        {"GROQ_API_KEY": FAKE_KEY},
+        interpreter_factory=lambda *args: ScriptedInterpreter(answers),
+        sleep=pauses.append,
+    )
+
+    output = capsys.readouterr().out
+    lines = output.splitlines()
+    assert code == 0
+    assert lines[:7] == [
+        "Caso 1: fallo de Groq (cuota agotada)",
+        "Caso 2: fallo de Groq (clave rechazada)",
+        "Caso 3: fallo de Groq (tiempo de espera)",
+        "Caso 4: fallo de Groq (red)",
+        "Caso 5: fallo de Groq (estado HTTP 503)",
+        "Caso 6: fallo de Groq (forma inválida)",
+        "Caso 7: fallo de Groq (pregunta demasiado larga)",
+    ]
+    assert lines[7] == "Caso 8: acierto"
+    assert lines[-1] == f"Aciertos: {len(CASES) - 7} de {len(CASES)}"
+    assert FAKE_KEY not in output
+    assert all(case.question not in output for case in CASES)
+
+
+def test_evaluation_pauses_between_requests() -> None:
+    pauses: list[float] = []
+    cases = [make_case(f"pregunta {number}", HIT) for number in range(3)]
+    interpreter = ScriptedInterpreter({case.question: HIT for case in cases})
+
+    script.evaluate_groq_cases(cases, interpreter, AREA_MAP, sleep=pauses.append)
+
+    assert pauses == [5, 5]
+
+
+def test_evaluation_does_not_pause_for_a_single_case() -> None:
+    pauses: list[float] = []
+
+    script.evaluate_groq_cases(
+        [make_case("una", HIT)],
+        ScriptedInterpreter({"una": HIT}),
+        AREA_MAP,
+        sleep=pauses.append,
+    )
+
+    assert pauses == []
+
+
+@pytest.mark.parametrize(
+    ("retry_after", "waited"), [(3, 3), (0, 0), (60, 60), (600, 60), (None, 5)]
+)
+def test_quota_waits_retry_after_with_cap(retry_after, waited) -> None:
+    pauses: list[float] = []
+    interpreter = SequenceInterpreter(
+        failing(QueryInterpreterFailure.QUOTA, retry_after=retry_after), HIT
+    )
+
+    results = script.evaluate_groq_cases(
+        [make_case("una", HIT)], interpreter, AREA_MAP, sleep=pauses.append
+    )
+
+    assert pauses == [waited]
+    assert interpreter.calls == 2
+    assert [result.outcome for result in results] == [script.CaseOutcome.HIT]
+
+
+def test_quota_waits_retry_after_with_cap_and_limits_attempts() -> None:
+    pauses: list[float] = []
+    interpreter = SequenceInterpreter(
+        failing(QueryInterpreterFailure.QUOTA, retry_after=3),
+        failing(QueryInterpreterFailure.QUOTA, retry_after=600),
+        failing(QueryInterpreterFailure.QUOTA, retry_after=3),
+        HIT,
+    )
+
+    results = script.evaluate_groq_cases(
+        [make_case("una", HIT)], interpreter, AREA_MAP, sleep=pauses.append
+    )
+
+    assert interpreter.calls == 3
+    assert pauses == [3, 60]
+    assert results == [
+        script.CaseResult(
+            script.CaseOutcome.GROQ_FAILURE, QueryInterpreterFailure.QUOTA, None
+        )
+    ]
+
+
+def test_quota_retry_comes_before_the_pause_for_the_next_case() -> None:
+    pauses: list[float] = []
+    interpreter = SequenceInterpreter(
+        HIT, failing(QueryInterpreterFailure.QUOTA, retry_after=2), HIT
+    )
+
+    script.evaluate_groq_cases(
+        [make_case("una", HIT), make_case("dos", HIT)],
+        interpreter,
+        AREA_MAP,
+        sleep=pauses.append,
+    )
+
+    assert pauses == [5, 2]
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        QueryInterpreterFailure.REJECTED_KEY,
+        QueryInterpreterFailure.TIMEOUT,
+        QueryInterpreterFailure.NETWORK,
+        QueryInterpreterFailure.HTTP_STATUS,
+        QueryInterpreterFailure.INVALID_SHAPE,
+    ],
+)
+def test_other_failures_are_not_repeated(failure) -> None:
+    pauses: list[float] = []
+    interpreter = SequenceInterpreter(failing(failure, status=500), HIT)
+
+    results = script.evaluate_groq_cases(
+        [make_case("una", HIT)], interpreter, AREA_MAP, sleep=pauses.append
+    )
+
+    assert interpreter.calls == 1
+    assert pauses == []
+    assert results[0].outcome is script.CaseOutcome.GROQ_FAILURE
+    assert results[0].failure is failure
+
+
+def test_failure_without_category_is_reported_without_label(capsys) -> None:
+    answers = {case.question: case.expected for case in CASES}
+    answers[CASES[0].question] = QueryInterpreterError()
+
+    script.main(
+        {"GROQ_API_KEY": FAKE_KEY},
+        interpreter_factory=lambda *args: ScriptedInterpreter(answers),
+        sleep=lambda seconds: None,
+    )
+
+    assert capsys.readouterr().out.splitlines()[0] == "Caso 1: fallo de Groq"
+
+
+def test_dataset_expectations_agree_with_local_rules() -> None:
+    local = LocalQueryInterpreter(YamlAreaMapReader().find_area_map())
+
+    for case in CASES:
+        result = local.interpret_activity_question(
+            case.question, today=case.today, home_area=case.home_area
+        )
+        if isinstance(result, InterpretedActivityQuestion):
+            assert result == case.expected, case.question
+        else:
+            assert isinstance(result, ClarificationRequest), case.question
+            assert result.topic in {ClarificationTopic.AREA, ClarificationTopic.DATE}
+
+
+def test_dataset_covers_new_forms() -> None:
+    questions = [normalize_question_text(case.question) for case in CASES]
+    expected = {case.question: case.expected for case in CASES}
+
+    for fragment in (
+        "pasado manana",
+        "en dos dias",
+        "dentro de 3 dias",
+        "en una semana",
+        "el sabado por la tarde",
+        "cerca de sanchinarro",
+        "en familia",
+        "del 20 al 22 de diciembre",
+        "en enero",
+        "esta tarde por mi zona",
+        "ayer",
+    ):
+        assert any(fragment in question for question in questions), fragment
+    assert any(
+        isinstance(value, ClarificationRequest)
+        and value.topic is ClarificationTopic.DATE
+        and "ayer" in normalize_question_text(question)
+        for question, value in expected.items()
+    )
+    assert any(
+        isinstance(value, ClarificationRequest)
+        and value.topic is ClarificationTopic.AREA
+        and "narnia" in normalize_question_text(question)
+        for question, value in expected.items()
+    )

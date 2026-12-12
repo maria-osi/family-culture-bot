@@ -13,6 +13,7 @@ from family_culture_bot.application.answer_activity_question import (
     ClarificationTopic,
     InterpretedActivityQuestion,
     QueryInterpreterError,
+    QueryInterpreterFailure,
     answer_activity_question,
 )
 from family_culture_bot.application.compose_chat_answer import (
@@ -636,3 +637,45 @@ def test_fallback_delivery_failure_propagates() -> None:
             Source(ActivitySearchResult((), 0)),
             sender=Sender(MessageDeliveryError()),
         )
+
+
+class CategorisedFailingInterpreter:
+    def __init__(self, error: QueryInterpreterError) -> None:
+        self.error = error
+        self.calls = 0
+
+    def interpret_activity_question(
+        self, question: str, *, today: date, home_area: str | None
+    ):
+        self.calls += 1
+        raise self.error
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        QueryInterpreterError(failure=QueryInterpreterFailure.QUOTA, retry_after=3),
+        QueryInterpreterError(failure=QueryInterpreterFailure.REJECTED_KEY),
+        QueryInterpreterError(failure=QueryInterpreterFailure.TIMEOUT),
+        QueryInterpreterError(failure=QueryInterpreterFailure.NETWORK),
+        QueryInterpreterError(failure=QueryInterpreterFailure.HTTP_STATUS, status=503),
+        QueryInterpreterError(failure=QueryInterpreterFailure.INVALID_SHAPE),
+        QueryInterpreterError(failure=QueryInterpreterFailure.QUESTION_TOO_LONG),
+    ],
+)
+def test_categorised_groq_failure_falls_back_without_notice(
+    error: QueryInterpreterError, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fallback = CategorisedFailingInterpreter(error)
+
+    kind, sender, _ = ask_with_fallback(
+        ClarificationRequest(ClarificationTopic.DATE),
+        fallback,
+        Source(ActivitySourceError()),
+    )
+
+    assert kind is ChatAnswerKind.DATE_CLARIFICATION
+    assert fallback.calls == 1
+    assert AI_INTERPRETATION_NOTICE not in sender.messages[0].plain_text
+    captured = capsys.readouterr()
+    assert captured.out == captured.err == ""

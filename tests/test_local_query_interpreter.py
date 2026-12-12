@@ -54,7 +54,7 @@ def test_question_without_area_has_no_area() -> None:
         ("Algo en Pinar hoy", MONDAY, ClarificationTopic.AREA),
         ("Algo en Sol y Valdebebas hoy", MONDAY, ClarificationTopic.AREA),
         ("¿Qué hay?", MONDAY, ClarificationTopic.DATE),
-        ("Algo el jueves", MONDAY, ClarificationTopic.DATE),
+        ("Algo para niños", MONDAY, ClarificationTopic.DATE),
         ("Algo este lunes", date(2026, 12, 11), ClarificationTopic.DATE),
     ],
 )
@@ -108,3 +108,64 @@ def test_shared_mapping_translates_questions_and_every_clarification() -> None:
         assert map_activity_question_result(
             QuestionClarification(reason)
         ) == ClarificationRequest(topic)
+
+
+SANCHINARRO_MAP = AreaMap(
+    {"Hortaleza": ("Sanchinarro",), "Centro": ("Sol",), "Retiro": ()}
+)
+FRIDAY = date(2026, 12, 11)
+
+
+def ask(question: str, today: date, home_area: str | None = None):
+    return LocalQueryInterpreter(SANCHINARRO_MAP).interpret_activity_question(
+        question, today=today, home_area=home_area
+    )
+
+
+def test_day_after_tomorrow_in_neighbourhood_searches_its_district() -> None:
+    assert ask("pasado mañana en Sanchinarro", FRIDAY) == InterpretedActivityQuestion(
+        date(2026, 12, 13), date(2026, 12, 13), "Hortaleza"
+    )
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("en dos días", date(2026, 12, 13)),
+        ("dentro de 3 días", date(2026, 12, 14)),
+        ("en una semana", date(2026, 12, 18)),
+    ],
+)
+def test_relative_days_and_weeks_have_no_false_area(
+    question: str, expected: date
+) -> None:
+    assert ask(question, FRIDAY) == InterpretedActivityQuestion(
+        expected, expected, None
+    )
+
+
+def test_bare_weekday_with_part_of_day_near_neighbourhood() -> None:
+    assert ask(
+        "el sábado por la tarde cerca de Sanchinarro", FRIDAY
+    ) == InterpretedActivityQuestion(
+        date(2026, 12, 12), date(2026, 12, 12), "Hortaleza"
+    )
+
+
+def test_range_with_month_in_district() -> None:
+    assert ask(
+        "del 20 al 22 de diciembre en Retiro", MONDAY
+    ) == InterpretedActivityQuestion(date(2026, 12, 20), date(2026, 12, 22), "Retiro")
+
+
+def test_yesterday_asks_date_and_unknown_district_asks_area() -> None:
+    assert ask("ayer", MONDAY) == ClarificationRequest(ClarificationTopic.DATE)
+    assert ask("en Chamartín mañana", MONDAY) == ClarificationRequest(
+        ClarificationTopic.AREA
+    )
+
+
+def test_in_family_this_weekend_has_no_area() -> None:
+    assert ask(
+        "actividades en familia este finde", MONDAY
+    ) == InterpretedActivityQuestion(date(2026, 12, 12), date(2026, 12, 13), None)

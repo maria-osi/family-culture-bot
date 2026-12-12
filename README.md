@@ -75,7 +75,7 @@ La evaluación del intérprete de Groq va aparte y no forma parte de `python -m 
 python scripts/evaluate_groq_interpreter.py
 ```
 
-Pasa por el intérprete de Groq real las preguntas sintéticas de `tests/data/groq_interpreter_questions.yml`, con el mapa de `config/areas.yml`, y escribe por número de caso si acertó, falló o hubo un fallo de Groq, y el total de aciertos. Lee `GROQ_API_KEY` y `GROQ_MODEL` del entorno y no necesita `GROQ_ENABLED`. Llama a Groq en cada caso y gasta cuota de la cuenta. Sin clave, sale con código 2 y nombra la variable.
+Pasa por el intérprete de Groq real las preguntas sintéticas de `tests/data/groq_interpreter_questions.yml`, con el mapa de `config/areas.yml`, y escribe por número de caso si acertó, falló o hubo un fallo de Groq, y el total de aciertos. Cada fallo de Groq sale con su categoría: cuota agotada, clave rechazada, tiempo de espera, red, estado HTTP con su código, forma inválida o pregunta demasiado larga. Espera 5 s entre dos peticiones y, ante una cuota agotada, espera lo que indica la cabecera `retry-after` de Groq, con un tope de 60 s (5 s sin la cabecera), y repite el caso hasta 3 intentos. La salida no lleva la clave, el texto de las preguntas, los campos de Groq ni el cuerpo de sus respuestas. Lee `GROQ_API_KEY` y `GROQ_MODEL` del entorno y no necesita `GROQ_ENABLED`. Llama a Groq en cada caso y gasta cuota de la cuenta. Sin clave, sale con código 2 y nombra la variable.
 
 ## Cuando algo falla
 

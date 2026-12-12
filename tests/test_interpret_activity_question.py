@@ -139,8 +139,6 @@ def test_question_without_area_has_no_district() -> None:
         "",
         "   ",
         "¿Qué hay?",
-        "algo para el jueves",
-        "pasado mañana",
         "este",
         "próximo",
         "31/02",
@@ -388,7 +386,7 @@ def test_phrases_past_date_asks_date() -> None:
     assert result == clarification(ClarificationReason.PAST_DATE)
 
 
-@pytest.mark.parametrize("date_phrase", ["pasado mañana", "hoy y mañana", "algún día"])
+@pytest.mark.parametrize("date_phrase", ["hoy y mañana", "algún día"])
 def test_phrases_unsupported_date_asks_date(date_phrase: str) -> None:
     result = interpret_phrases("Algo en Retiro", "Retiro", date_phrase)
 
@@ -430,3 +428,199 @@ def test_phrases_area_failure_wins_over_date_failure() -> None:
     result = interpret_phrases("Algo en Narnia", "Narnia", None)
 
     assert result == clarification(ClarificationReason.UNKNOWN_AREA)
+
+
+NEW_MAP = AreaMap(
+    {
+        "Hortaleza": ("Sanchinarro",),
+        "Centro": ("Sol",),
+        "Retiro": (),
+    }
+)
+
+
+def interpret_new(question: str, today: date = FRIDAY, home_area: str | None = None):
+    return interpret_activity_question(
+        question, today=today, area_map=NEW_MAP, home_area=home_area
+    )
+
+
+def question_in(district: str | None, start: date, end: date | None = None):
+    return ActivityQuestion(start, end or start, district)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "sábado por Sanchinarro",
+        "sábado cerca de Sanchinarro",
+        "sábado alrededor de Sanchinarro",
+        "sábado por la zona de Sanchinarro",
+        "sábado en el barrio de Sanchinarro",
+        "sábado en el distrito de Hortaleza",
+        "sábado zona de Sanchinarro",
+        "sábado barrio de Sanchinarro",
+        "sábado distrito de Hortaleza",
+        "Sanchinarro el sábado",
+    ],
+)
+def test_area_formulas_resolve_to_district(question: str) -> None:
+    assert interpret_new(question) == question_in("Hortaleza", SATURDAY)
+
+
+@pytest.mark.parametrize(
+    "word",
+    [
+        "familia",
+        "casa",
+        "bici",
+        "bicicleta",
+        "metro",
+        "coche",
+        "autobús",
+        "bus",
+        "tren",
+        "grupo",
+        "inglés",
+        "español",
+        "francés",
+        "directo",
+        "vivo",
+        "aquí",
+    ],
+)
+def test_non_area_words_after_en_are_not_unknown(word: str) -> None:
+    assert interpret_new(f"algo en {word} el sábado") == question_in(None, SATURDAY)
+    assert interpret_new(f"algo en la {word} el sábado") == question_in(None, SATURDAY)
+
+
+@pytest.mark.parametrize(
+    ("question", "start", "end"),
+    [
+        ("algo en dos días", date(2026, 12, 13), None),
+        ("algo en 3 días", date(2026, 12, 14), None),
+        ("algo en una semana", date(2026, 12, 18), None),
+        ("algo en enero", date(2027, 1, 1), date(2027, 1, 31)),
+        ("algo en los próximos días", FRIDAY, date(2026, 12, 17)),
+        ("algo en un par de días", date(2026, 12, 13), None),
+    ],
+)
+def test_date_expression_after_en_is_not_an_unknown_area(
+    question: str, start: date, end: date | None
+) -> None:
+    assert interpret_new(question) == question_in(None, start, end)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "algo por la tarde",
+        "algo mañana por favor",
+        "algo por Navidad el sábado",
+        "algo el sábado por la mañana",
+    ],
+)
+def test_por_alone_does_not_announce_area(question: str) -> None:
+    result = interpret_new(question)
+
+    assert result != clarification(ClarificationReason.UNKNOWN_AREA)
+
+
+def test_por_with_part_of_day_resolves_without_area() -> None:
+    assert interpret_new("algo esta tarde por favor") == question_in(None, FRIDAY)
+    assert interpret_new("algo el sábado por Navidad") == question_in(None, SATURDAY)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "sábado cerca de Narnia",
+        "sábado alrededor de Narnia",
+        "sábado en la zona de Narnia",
+        "sábado zona de Narnia",
+        "sábado barrio de Narnia",
+        "sábado distrito de Narnia",
+        "sábado en el barrio de Narnia",
+        "sábado en el distrito de Narnia",
+        "sábado en Narnia",
+    ],
+)
+def test_area_formulas_with_unknown_word_ask_area(question: str) -> None:
+    assert interpret_new(question) == clarification(ClarificationReason.UNKNOWN_AREA)
+
+
+def test_unknown_area_is_reported_before_unclear_date() -> None:
+    assert interpret_new("cerca de Narnia") == clarification(
+        ClarificationReason.UNKNOWN_AREA
+    )
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "esta tarde por mi zona",
+        "esta tarde por mi barrio",
+        "esta tarde cerca de mi zona",
+    ],
+)
+def test_my_area_with_new_formulas_uses_home_district(question: str) -> None:
+    assert interpret_new(question, home_area="Sanchinarro") == question_in(
+        "Hortaleza", FRIDAY
+    )
+
+
+def test_my_neighbourhood_near_formula_on_a_weekday() -> None:
+    assert interpret_new(
+        "el sábado cerca de mi barrio", home_area="Sanchinarro"
+    ) == question_in("Hortaleza", SATURDAY)
+
+
+@pytest.mark.parametrize(
+    ("date_phrase", "expected"),
+    [
+        ("pasado mañana", (date(2026, 12, 13), date(2026, 12, 13))),
+        ("del 20 al 22 de diciembre", (date(2026, 12, 20), date(2026, 12, 22))),
+        ("en enero", (date(2027, 1, 1), date(2027, 1, 31))),
+    ],
+)
+def test_phrases_accept_new_date_forms(date_phrase: str, expected) -> None:
+    result = interpret_activity_question_phrases(
+        "pregunta ficticia con Sanchinarro",
+        area_phrase="Sanchinarro",
+        date_phrase=date_phrase,
+        today=FRIDAY,
+        area_map=NEW_MAP,
+        home_area=None,
+    )
+
+    assert result == question_in("Hortaleza", *expected)
+
+
+@pytest.mark.parametrize(
+    ("question", "area_phrase", "district"),
+    [
+        ("algo en familia mañana", "familia", None),
+        ("algo en familia mañana", "en familia", None),
+        ("algo en familia mañana", "la familia", None),
+        ("algo en casa mañana", "casa", None),
+        ("algo en bici mañana", "bici", None),
+        ("algo en familia mañana", "", None),
+        ("algo en familia mañana", "   ", None),
+        ("algo cerca de Sanchinarro mañana", "cerca de Sanchinarro", "Hortaleza"),
+        ("algo por Sanchinarro mañana", "por Sanchinarro", "Hortaleza"),
+        ("algo en el barrio de Sanchinarro", "barrio de Sanchinarro", "Hortaleza"),
+    ],
+)
+def test_phrases_area_without_place_searches_all_areas(
+    question: str, area_phrase: str, district: str | None
+) -> None:
+    result = interpret_activity_question_phrases(
+        question,
+        area_phrase=area_phrase,
+        date_phrase="mañana",
+        today=FRIDAY,
+        area_map=NEW_MAP,
+        home_area=None,
+    )
+
+    assert result == question_in(district, date(2026, 12, 12))
